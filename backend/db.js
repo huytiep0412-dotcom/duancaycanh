@@ -10,7 +10,8 @@ const poolConfig = {
   charset: 'utf8mb4',
   waitForConnections: true,
   connectionLimit: 10,
-  queueLimit: 0,
+  queueLimit: 50,
+  connectTimeout: 10000,
   decimalNumbers: true,
 }
 

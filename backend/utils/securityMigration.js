@@ -1,0 +1,70 @@
+const { query } = require('../db')
+
+async function ensureColumn(tableName, columnName, columnDef) {
+  const res = await query(
+    `SELECT COUNT(*) AS cnt
+     FROM INFORMATION_SCHEMA.COLUMNS
+     WHERE TABLE_SCHEMA = DATABASE()
+       AND TABLE_NAME = @tableName
+       AND COLUMN_NAME = @columnName`,
+    { tableName, columnName }
+  )
+  if (!res.recordset[0] || Number(res.recordset[0].cnt) === 0) {
+    await query(`ALTER TABLE ${tableName} ADD COLUMN ${columnName} ${columnDef}`)
+    console.log(`✅ [Security Migration] Đã thêm cột ${tableName}.${columnName}`)
+  }
+}
+
+/**
+ * Đảm bảo bảng NguoiDung và LichSuMatKhau có đủ cột/bảng phục vụ:
+ * - Đổi mật khẩu định kỳ 90 ngày (ngay_doi_mat_khau)
+ * - Chống tái sử dụng mật khẩu cũ (LichSuMatKhau)
+ * - Xác thực đa nhân tố MFA/2FA (two_factor_enabled, two_factor_method, two_factor_secret, email_otp_hash, email_otp_expires)
+ */
+async function ensureSecuritySchema() {
+  try {
+    await ensureColumn('NguoiDung', 'ngay_doi_mat_khau', 'DATETIME NULL DEFAULT CURRENT_TIMESTAMP')
+    await ensureColumn('NguoiDung', 'two_factor_enabled', 'TINYINT(1) NOT NULL DEFAULT 0')
+    await ensureColumn('NguoiDung', 'two_factor_method', "VARCHAR(20) NOT NULL DEFAULT 'totp'")
+    await ensureColumn('NguoiDung', 'two_factor_secret', 'VARCHAR(128) NULL')
+    await ensureColumn('NguoiDung', 'email_otp_hash', 'VARCHAR(128) NULL')
+    await ensureColumn('NguoiDung', 'email_otp_expires', 'DATETIME NULL')
+
+    await query(`
+      CREATE TABLE IF NOT EXISTS LichSuMatKhau (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        id_nguoi_dung INT NOT NULL,
+        mat_khau_hash VARCHAR(255) NOT NULL,
+        ngay_tao DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        INDEX idx_user_pw_history (id_nguoi_dung, ngay_tao)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    `)
+
+    await query(`
+      CREATE TABLE IF NOT EXISTS NhatKyHeThong (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        id_nguoi_dung INT NULL,
+        email VARCHAR(255) NULL,
+        vai_tro VARCHAR(100) NULL,
+        hanh_dong VARCHAR(120) NOT NULL,
+        doi_tuong VARCHAR(120) NULL,
+        chi_tiet TEXT NULL,
+        ip_address VARCHAR(64) NULL,
+        ngay_tao DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        INDEX idx_audit_time (ngay_tao),
+        INDEX idx_audit_user (id_nguoi_dung)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    `)
+
+    // Khởi tạo ngay_doi_mat_khau cho các tài khoản cũ nếu đang NULL
+    await query(`
+      UPDATE NguoiDung
+      SET ngay_doi_mat_khau = COALESCE(ngay_tao, NOW())
+      WHERE ngay_doi_mat_khau IS NULL
+    `)
+  } catch (err) {
+    console.error('⚠️ [Security Migration] Lỗi kiểm tra schema bảo mật:', err.message)
+  }
+}
+
+module.exports = { ensureSecuritySchema }

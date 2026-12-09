@@ -1,9 +1,19 @@
 const express = require('express')
 const router = express.Router()
 const { query } = require('../db')
+const { verifyToken, requireAdmin } = require('../middleware/authMiddleware')
+const { logAudit } = require('../utils/auditLogger')
+
+const ADMIN_ROLES = ['Admin', 'Admin Tổng']
+
+function canAccessUser(req, targetUserId) {
+  if (!req.user) return false
+  if (ADMIN_ROLES.includes(req.user.vai_tro)) return true
+  return Number(req.user.id) === Number(targetUserId)
+}
 
 // GET /api/nguoi-dung - Lấy danh sách user (Admin) kèm số đơn hàng và tổng chi
-router.get('/', async (req, res) => {
+router.get('/', verifyToken, requireAdmin, async (req, res) => {
   try {
     const result = await query(`
       SELECT 
@@ -21,39 +31,20 @@ router.get('/', async (req, res) => {
   }
 })
 
-// POST /api/nguoi-dung/dang-ky - Đăng ký
-router.post('/dang-ky', async (req, res) => {
-  const { email, mat_khau_hash, ho_ten, so_dien_thoai } = req.body
-  try {
-    await query(`
-      INSERT INTO NguoiDung (email, mat_khau_hash, ho_ten, so_dien_thoai)
-      VALUES (@email, @mat_khau_hash, @ho_ten, @so_dien_thoai)
-    `, { email, mat_khau_hash, ho_ten, so_dien_thoai: so_dien_thoai || null })
-    res.status(201).json({ message: 'Đăng ký thành công!' })
-  } catch (err) {
-    if (err.code === 'ER_DUP_ENTRY' || err.message.includes('Duplicate')) return res.status(400).json({ error: 'Email đã tồn tại!' })
-    res.status(500).json({ error: 'Lỗi đăng ký' })
-  }
+// Vô hiệu hóa endpoint cũ không an toàn (không dùng bcrypt / không kiểm tra chính sách mật khẩu)
+router.post('/dang-ky', (req, res) => {
+  res.status(410).json({ error: 'Endpoint đã ngừng hỗ trợ. Vui lòng dùng /api/auth/register' })
 })
 
-// POST /api/nguoi-dung/dang-nhap - Đăng nhập
-router.post('/dang-nhap', async (req, res) => {
-  const { email, mat_khau_hash } = req.body
-  try {
-    const result = await query(`
-      SELECT id, email, ho_ten, vai_tro, anh_dai_dien 
-      FROM NguoiDung 
-      WHERE email=@email AND mat_khau_hash=@mat_khau_hash AND dang_hoat_dong=1
-    `, { email, mat_khau_hash })
-    if (!result.recordset.length) return res.status(401).json({ error: 'Sai email hoặc mật khẩu!' })
-    res.json({ message: 'Đăng nhập thành công!', user: result.recordset[0] })
-  } catch (err) {
-    res.status(500).json({ error: 'Lỗi đăng nhập' })
-  }
+router.post('/dang-nhap', (req, res) => {
+  res.status(410).json({ error: 'Endpoint đã ngừng hỗ trợ. Vui lòng dùng /api/auth/login' })
 })
 
-// GET /api/nguoi-dung/profile/:id - Lấy hồ sơ cá nhân
-router.get('/profile/:id', async (req, res) => {
+// GET /api/nguoi-dung/profile/:id - Lấy hồ sơ cá nhân (chỉ chính chủ hoặc Admin)
+router.get('/profile/:id', verifyToken, async (req, res) => {
+  if (!canAccessUser(req, req.params.id)) {
+    return res.status(403).json({ error: 'Bạn không có quyền xem hồ sơ người khác!' })
+  }
   try {
     const result = await query(`
       SELECT id, email, ho_ten, so_dien_thoai, dia_chi, anh_dai_dien, so_cccd, ngay_sinh, gioi_tinh, que_quan 
@@ -66,8 +57,11 @@ router.get('/profile/:id', async (req, res) => {
   }
 })
 
-// PUT /api/nguoi-dung/profile/:id - Cập nhật hồ sơ
-router.put('/profile/:id', async (req, res) => {
+// PUT /api/nguoi-dung/profile/:id - Cập nhật hồ sơ (chỉ chính chủ hoặc Admin)
+router.put('/profile/:id', verifyToken, async (req, res) => {
+  if (!canAccessUser(req, req.params.id)) {
+    return res.status(403).json({ error: 'Bạn không có quyền sửa hồ sơ người khác!' })
+  }
   const { ho_ten, so_dien_thoai, dia_chi, anh_dai_dien, so_cccd, ngay_sinh, gioi_tinh, que_quan } = req.body
   try {
     // Không lưu Base64 vào DB (quá lớn), chỉ lưu nếu là URL
@@ -95,16 +89,19 @@ router.put('/profile/:id', async (req, res) => {
       gioi_tinh:      gioi_tinh       ? gioi_tinh              : null,
       que_quan:       que_quan        ? que_quan.trim()        : null,
     })
+    logAudit(req, 'CAP_NHAT_HO_SO', `NguoiDung#${req.params.id}`)
     res.json({ message: 'Cập nhật hồ sơ thành công!' })
   } catch (err) {
     console.error('Lỗi cập nhật hồ sơ:', err)
-    res.status(500).json({ error: 'Lỗi cập nhật hồ sơ: ' + err.message })
+    res.status(500).json({ error: 'Lỗi cập nhật hồ sơ' })
   }
 })
 
-// GET /api/nguoi-dung/addresses - Lấy danh sách địa chỉ của user
-router.get('/addresses', async (req, res) => {
-  const userId = req.query.userId || 1;
+// GET /api/nguoi-dung/addresses - Lấy danh sách địa chỉ của user đăng nhập
+router.get('/addresses', verifyToken, async (req, res) => {
+  const userId = ADMIN_ROLES.includes(req.user.vai_tro) && req.query.userId
+    ? req.query.userId
+    : req.user.id
   try {
     const result = await query(`
       SELECT * FROM DiaChiNguoiDung WHERE user_id = @userId
@@ -116,46 +113,48 @@ router.get('/addresses', async (req, res) => {
 })
 
 // POST /api/nguoi-dung/addresses - Thêm địa chỉ mới
-router.post('/addresses', async (req, res) => {
-    const { ho_ten, so_dien_thoai, dia_chi, userId } = req.body;
-    const uId = userId || 1;
-    try {
-        const result = await query(`
-            INSERT INTO DiaChiNguoiDung (user_id, ho_ten, so_dien_thoai, dia_chi, is_default)
-            VALUES (@uId, @ho_ten, @so_dien_thoai, @dia_chi, 0)
-        `, { uId, ho_ten, so_dien_thoai, dia_chi });
-        const created = await query('SELECT * FROM DiaChiNguoiDung WHERE id = @id', { id: result.insertId });
-        res.status(201).json(created.recordset[0]);
-    } catch (err) {
-        res.status(500).json({ error: 'Lỗi lưu địa chỉ: ' + err.message });
-    }
-});
+router.post('/addresses', verifyToken, async (req, res) => {
+  const { ho_ten, so_dien_thoai, dia_chi } = req.body
+  const uId = req.user.id
+  try {
+    const result = await query(`
+      INSERT INTO DiaChiNguoiDung (user_id, ho_ten, so_dien_thoai, dia_chi, is_default)
+      VALUES (@uId, @ho_ten, @so_dien_thoai, @dia_chi, 0)
+    `, { uId, ho_ten, so_dien_thoai, dia_chi })
+    const created = await query('SELECT * FROM DiaChiNguoiDung WHERE id = @id', { id: result.insertId })
+    res.status(201).json(created.recordset[0])
+  } catch (err) {
+    res.status(500).json({ error: 'Lỗi lưu địa chỉ' })
+  }
+})
 
-// Cập nhật địa chỉ
-router.put('/addresses/:id', async (req, res) => {
-    const { ho_ten, so_dien_thoai, dia_chi } = req.body;
-    try {
-        await query(`
-            UPDATE DiaChiNguoiDung SET
-                ho_ten = @ho_ten,
-                so_dien_thoai = @so_dien_thoai,
-                dia_chi = @dia_chi
-            WHERE id = @id
-        `, { id: req.params.id, ho_ten, so_dien_thoai, dia_chi });
-        res.json({ message: 'Cập nhật thành công!' });
-    } catch (err) {
-        res.status(500).json({ error: 'Lỗi cập nhật địa chỉ' });
-    }
-});
+// Cập nhật địa chỉ (chỉ chính chủ hoặc Admin)
+router.put('/addresses/:id', verifyToken, async (req, res) => {
+  const { ho_ten, so_dien_thoai, dia_chi } = req.body
+  try {
+    const sql = ADMIN_ROLES.includes(req.user.vai_tro)
+      ? `UPDATE DiaChiNguoiDung SET ho_ten=@ho_ten, so_dien_thoai=@so_dien_thoai, dia_chi=@dia_chi WHERE id=@id`
+      : `UPDATE DiaChiNguoiDung SET ho_ten=@ho_ten, so_dien_thoai=@so_dien_thoai, dia_chi=@dia_chi WHERE id=@id AND user_id=@userId`
 
-// Xóa địa chỉ
-router.delete('/addresses/:id', async (req, res) => {
-    try {
-        await query(`DELETE FROM DiaChiNguoiDung WHERE id = @id`, { id: req.params.id });
-        res.json({ message: 'Xóa thành công!' });
-    } catch (err) {
-        res.status(500).json({ error: 'Lỗi xóa địa chỉ' });
-    }
-});
+    await query(sql, { id: req.params.id, userId: req.user.id, ho_ten, so_dien_thoai, dia_chi })
+    res.json({ message: 'Cập nhật thành công!' })
+  } catch (err) {
+    res.status(500).json({ error: 'Lỗi cập nhật địa chỉ' })
+  }
+})
 
-module.exports = router;
+// Xóa địa chỉ (chỉ chính chủ hoặc Admin)
+router.delete('/addresses/:id', verifyToken, async (req, res) => {
+  try {
+    const sql = ADMIN_ROLES.includes(req.user.vai_tro)
+      ? `DELETE FROM DiaChiNguoiDung WHERE id = @id`
+      : `DELETE FROM DiaChiNguoiDung WHERE id = @id AND user_id = @userId`
+
+    await query(sql, { id: req.params.id, userId: req.user.id })
+    res.json({ message: 'Xóa thành công!' })
+  } catch (err) {
+    res.status(500).json({ error: 'Lỗi xóa địa chỉ' })
+  }
+})
+
+module.exports = router

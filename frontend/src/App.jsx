@@ -39,6 +39,7 @@ import ToastContainer from './components/Toast/Toast'
 import AboutUs from './pages/AboutUs/AboutUs'
 import Contact from './pages/Contact/Contact'
 import AllReviews from './pages/AllReviews/AllReviews'
+import PrivacyPolicy from './pages/PrivacyPolicy/PrivacyPolicy'
 import ExpertManager from './pages/Admin/ExpertManager'
 import { useAuth } from './context/AuthContext'
 import './App.css'
@@ -158,6 +159,7 @@ function App() {
         <Route path="/about-us" element={<Navigate to="/about" replace />} />
         <Route path="/contact" element={<Contact />} />
         <Route path="/all-reviews" element={<AllReviews />} />
+        <Route path="/chinh-sach-bao-mat" element={<PrivacyPolicy />} />
 
         <Route path="/login" element={<PublicRoute><Login /></PublicRoute>} />
         <Route path="/register" element={<PublicRoute><Register /></PublicRoute>} />

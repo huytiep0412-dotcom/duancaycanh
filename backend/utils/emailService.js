@@ -235,7 +235,56 @@ async function sendOrderConfirmationEmail({
   }
 }
 
+/**
+ * Gửi mã OTP xác thực 2FA qua Email
+ */
+async function sendSecurityOtpEmail(toEmail, otp, userName = 'Quản trị viên') {
+  const gmailUser = (process.env.GMAIL_USER || '').trim();
+  const gmailPass = (process.env.GMAIL_APP_PASSWORD || '').trim();
+  const subject = `[Aether Plant Shop] Mã xác thực 2FA: ${otp}`;
+  const html = `
+    <div style="font-family: Arial, sans-serif; max-width: 520px; margin: 0 auto; padding: 24px; border: 1px solid #e5e7eb; border-radius: 12px;">
+      <h2 style="color: #1b4332; margin-top: 0;">Xác thực đăng nhập 2FA</h2>
+      <p>Xin chào <strong>${escapeHtml(userName)}</strong>,</p>
+      <p>Mã xác thực (OTP) của bạn để đăng nhập hệ thống quản trị Aether Plant Shop là:</p>
+      <div style="font-size: 28px; font-weight: bold; letter-spacing: 6px; color: #1b4332; background: #f0fdf4; padding: 14px 20px; text-align: center; border-radius: 8px; margin: 16px 0;">
+        ${escapeHtml(otp)}
+      </div>
+      <p style="color: #6b7280; font-size: 13px;">Mã có hiệu lực trong 5 phút. Không chia sẻ mã này cho bất kỳ ai.</p>
+    </div>
+  `;
+
+  if (!gmailUser || !gmailPass) {
+    console.log(`\n🔐 [2FA OTP MOCK -> ${toEmail}] Mã OTP của bạn là: ${otp} (hết hạn sau 5 phút)\n`);
+    const res = { sent: true, simulated: true, email: toEmail, subject, otp };
+    writeEmailLog(res);
+    return res;
+  }
+
+  try {
+    const transporter = nodemailer.createTransport({
+      service: 'gmail',
+      auth: { user: gmailUser, pass: gmailPass },
+    });
+    const info = await transporter.sendMail({
+      from: `"Aether Plant Shop Security" <${gmailUser}>`,
+      to: toEmail,
+      subject,
+      html,
+    });
+    const res = { sent: true, simulated: false, email: toEmail, messageId: info.messageId };
+    writeEmailLog(res);
+    return res;
+  } catch (err) {
+    console.error('❌ [2FA Gmail Error]:', err.message);
+    const res = { sent: false, email: toEmail, error: err.message };
+    writeEmailLog(res);
+    return res;
+  }
+}
+
 module.exports = {
   sendOrderConfirmationEmail,
+  sendSecurityOtpEmail,
   calculateEstimatedDelivery,
 };

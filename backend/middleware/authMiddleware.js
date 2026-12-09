@@ -1,6 +1,5 @@
 const jwt = require('jsonwebtoken')
-
-const JWT_SECRET = process.env.JWT_SECRET || 'aether_secret_key_change_in_prod'
+const { getJwtSecret } = require('../utils/security')
 
 // ─────────────────────────────────────────────────────────
 // Middleware: Xác thực token JWT (bắt buộc đăng nhập)
@@ -20,7 +19,7 @@ function verifyToken(req, res, next) {
   try {
     console.log('--- Verifying Token ---')
     console.log('Token:', token ? (token.substring(0, 10) + '...') : 'None')
-    const decoded = jwt.verify(token, JWT_SECRET)
+    const decoded = jwt.verify(token, getJwtSecret())
     req.user = decoded // { id, email, vai_tro }
     console.log('Decoded User:', decoded.email)
     next()

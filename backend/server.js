@@ -2,13 +2,17 @@ const express = require('express')
 const cors = require('cors')
 const helmet = require('helmet')
 const rateLimit = require('express-rate-limit')
+const { securityLogger } = require('./middleware/securityLogger')
 require('dotenv').config()
+const { ensureSecuritySchema } = require('./utils/securityMigration')
+const { wafMiddleware } = require('./middleware/wafMiddleware')
 
 const app = express()
 const PORT = process.env.PORT || 5000
 
 // ─── Tin tưởng Reverse Proxy (Render / Cloudflare) để lấy đúng IP thật ───
 app.set('trust proxy', 1)
+app.use(securityLogger)
 
 // ─── Security Headers (ẩn X-Powered-By, chống XSS/clickjacking/sniffing) ───
 app.use(helmet({
@@ -42,6 +46,9 @@ app.use(cors({
 // ─── Giới hạn kích thước payload chống tấn công tràn RAM ───
 app.use(express.json({ limit: '1mb' }))
 app.use(express.urlencoded({ extended: true, limit: '1mb' }))
+
+// ─── Tường lửa ứng dụng web (WAF), Sanitize & Security Logging ───
+app.use(wafMiddleware)
 
 // ─── Chống DDoS / Spam bằng Rate Limiting đa tầng ───
 const createLimiter = (windowMs, max, message, skip) => rateLimit({
@@ -91,6 +98,8 @@ const actionLimiter = createLimiter(
 app.use('/api', globalLimiter)
 app.use('/api/auth/login', authLimiter)
 app.use('/api/auth/register', authLimiter)
+app.use('/api/auth/verify-2fa', authLimiter)
+app.use('/api/auth/change-password', authLimiter)
 app.use('/api/chatbot', aiLimiter)
 app.use('/api/ocr', aiLimiter)
 app.use('/api/don-hang/checkout', actionLimiter)
@@ -131,6 +140,8 @@ app.use((err, req, res, next) => {
 })
 
 // ─── Start ───
-app.listen(PORT, () => {
-  console.log(`🚀 Server chạy tại http://localhost:${PORT}`)
+ensureSecuritySchema().then(() => {
+  app.listen(PORT, () => {
+    console.log(`🚀 Server chạy tại http://localhost:${PORT}`)
+  })
 })

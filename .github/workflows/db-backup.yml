@@ -1,0 +1,37 @@
+name: Database Backup
+
+on:
+  schedule:
+    # Chạy tự động mỗi ngày lúc 02:00 sáng (UTC+7 = 19:00 UTC)
+    - cron: '0 19 * * *'
+  workflow_dispatch:
+
+jobs:
+  backup-mysql:
+    runs-on: ubuntu-latest
+    # Chỉ chạy khi đã cấu hình GitHub Secrets cho DB production
+    if: ${{ secrets.DB_HOST != '' && secrets.DB_USER != '' && secrets.DB_NAME != '' }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install MySQL client
+        run: sudo apt-get update && sudo apt-get install -y mysql-client
+
+      - name: Run MySQL backup
+        env:
+          DB_HOST: ${{ secrets.DB_HOST }}
+          DB_PORT: ${{ secrets.DB_PORT || '3306' }}
+          DB_NAME: ${{ secrets.DB_NAME }}
+          DB_USER: ${{ secrets.DB_USER }}
+          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+        run: |
+          chmod +x tools/backup-db.sh
+          ./tools/backup-db.sh
+
+      - name: Upload encrypted/compressed backup artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mysql-backup-${{ github.run_number }}
+          path: backups/db/*.sql.gz
+          retention-days: 30

@@ -9,7 +9,28 @@ function AdminLogin() {
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState('')
+  const [twoFactorStep, setTwoFactorStep] = useState(false)
+  const [twoFactorMethod, setTwoFactorMethod] = useState('totp')
+  const [tempToken, setTempToken] = useState('')
+  const [otp, setOtp] = useState('')
   const navigate = useNavigate()
+
+  const completeAdminLogin = (data) => {
+    if (!data.user.la_admin) {
+      throw new Error('Tài khoản của bạn không có quyền truy cập trang quản trị!')
+    }
+
+    sessionStorage.setItem('adminAuth', 'true')
+    sessionStorage.setItem('adminToken', data.token)
+    sessionStorage.setItem('adminUser', JSON.stringify(data.user))
+
+    if (data.passwordExpired) {
+      alert('Mật khẩu quản trị của bạn đã quá hạn 90 ngày. Vui lòng đổi mật khẩu mới ngay!')
+      navigate('/admin/config/accounts')
+    } else {
+      navigate('/admin/products')
+    }
+  }
 
   const handleSubmit = async (e) => {
     e.preventDefault()
@@ -22,7 +43,7 @@ function AdminLogin() {
           'Content-Type': 'application/json'
         },
         body: JSON.stringify({
-          email: username, // AdminLogin uses 'username' field for email
+          email: username,
           mat_khau: password
         })
       })
@@ -33,15 +54,36 @@ function AdminLogin() {
         throw new Error(data.message || 'Đăng nhập thất bại')
       }
 
-      if (!data.user.la_admin) {
-        throw new Error('Tài khoản của bạn không có quyền truy cập trang quản trị!')
+      if (data.requires2FA) {
+        setTwoFactorStep(true)
+        setTwoFactorMethod(data.twoFactorMethod || 'totp')
+        setTempToken(data.tempToken)
+        return
       }
 
-      sessionStorage.setItem('adminAuth', 'true')
-      sessionStorage.setItem('adminToken', data.token)
-      sessionStorage.setItem('adminUser', JSON.stringify(data.user))
-      
-      navigate('/admin/products')
+      completeAdminLogin(data)
+    } catch (err) {
+      setError(err.message)
+    }
+  }
+
+  const handleVerify2FA = async (e) => {
+    e.preventDefault()
+    setError('')
+
+    try {
+      const response = await fetch(`${API_ORIGIN}/api/auth/verify-2fa`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tempToken, otp })
+      })
+
+      const data = await response.json()
+      if (!response.ok) {
+        throw new Error(data.message || 'Xác thực 2FA thất bại')
+      }
+
+      completeAdminLogin(data)
     } catch (err) {
       setError(err.message)
     }
@@ -71,61 +113,107 @@ function AdminLogin() {
             <p className="admin-login__subtitle">Nhập thông tin tài khoản admin để truy cập bảng điều khiển.</p>
           </div>
 
-          <form className="admin-login__form" onSubmit={handleSubmit} id="admin-login-form">
-            {error && (
-              <div className="admin-login__error">
-                <FiAlertCircle size={16} />
-                {error}
-              </div>
-            )}
+          {twoFactorStep ? (
+            <form className="admin-login__form" onSubmit={handleVerify2FA} id="admin-2fa-form">
+              {error && (
+                <div className="admin-login__error">
+                  <FiAlertCircle size={16} />
+                  {error}
+                </div>
+              )}
 
-            <div className="admin-login__field">
-              <label className="admin-login__label" htmlFor="admin-username">Tên đăng nhập</label>
-              <div className="admin-login__input-wrap">
-                <FiUser className="admin-login__input-icon" size={18} />
-                <input
-                  type="text"
-                  id="admin-username"
-                  className="admin-login__input"
-                  placeholder="Nhập tên đăng nhập"
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                  required
-                  autoComplete="username"
-                  autoFocus
-                />
-              </div>
-            </div>
+              <p style={{ fontSize: '14px', color: '#4b5563', marginBottom: '12px' }}>
+                {twoFactorMethod === 'email'
+                  ? 'Mã OTP 6 chữ số đã được gửi tới email quản trị của bạn.'
+                  : 'Nhập mã 6 chữ số từ ứng dụng Authenticator của bạn.'}
+              </p>
 
-            <div className="admin-login__field">
-              <label className="admin-login__label" htmlFor="admin-password">Mật khẩu</label>
-              <div className="admin-login__input-wrap">
-                <FiLock className="admin-login__input-icon" size={18} />
-                <input
-                  type={showPassword ? 'text' : 'password'}
-                  id="admin-password"
-                  className="admin-login__input"
-                  placeholder="Nhập mật khẩu"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                  autoComplete="current-password"
-                />
-                <button
-                  type="button"
-                  className="admin-login__toggle-pw"
-                  onClick={() => setShowPassword(!showPassword)}
-                  aria-label="Toggle password"
-                >
-                  {showPassword ? <FiEyeOff size={18} /> : <FiEye size={18} />}
-                </button>
+              <div className="admin-login__field">
+                <label className="admin-login__label" htmlFor="admin-otp">Mã xác thực 2FA</label>
+                <div className="admin-login__input-wrap">
+                  <FiLock className="admin-login__input-icon" size={18} />
+                  <input
+                    type="text"
+                    id="admin-otp"
+                    className="admin-login__input"
+                    placeholder="Nhập mã 6 chữ số"
+                    value={otp}
+                    onChange={(e) => setOtp(e.target.value)}
+                    maxLength={6}
+                    required
+                    autoFocus
+                  />
+                </div>
               </div>
-            </div>
 
-            <button type="submit" className="admin-login__submit" id="admin-login-btn">
-              Đăng nhập
-            </button>
-          </form>
+              <button type="submit" className="admin-login__submit">
+                Xác nhận 2FA
+              </button>
+              <button
+                type="button"
+                onClick={() => { setTwoFactorStep(false); setOtp(''); setError('') }}
+                style={{ marginTop: '10px', background: 'none', border: 'none', color: '#2d6a4f', cursor: 'pointer', fontSize: '14px' }}
+              >
+                ← Quay lại đăng nhập
+              </button>
+            </form>
+          ) : (
+            <form className="admin-login__form" onSubmit={handleSubmit} id="admin-login-form">
+              {error && (
+                <div className="admin-login__error">
+                  <FiAlertCircle size={16} />
+                  {error}
+                </div>
+              )}
+
+              <div className="admin-login__field">
+                <label className="admin-login__label" htmlFor="admin-username">Tên đăng nhập</label>
+                <div className="admin-login__input-wrap">
+                  <FiUser className="admin-login__input-icon" size={18} />
+                  <input
+                    type="text"
+                    id="admin-username"
+                    className="admin-login__input"
+                    placeholder="Nhập tên đăng nhập"
+                    value={username}
+                    onChange={(e) => setUsername(e.target.value)}
+                    required
+                    autoComplete="username"
+                    autoFocus
+                  />
+                </div>
+              </div>
+
+              <div className="admin-login__field">
+                <label className="admin-login__label" htmlFor="admin-password">Mật khẩu</label>
+                <div className="admin-login__input-wrap">
+                  <FiLock className="admin-login__input-icon" size={18} />
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    id="admin-password"
+                    className="admin-login__input"
+                    placeholder="Nhập mật khẩu"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    required
+                    autoComplete="current-password"
+                  />
+                  <button
+                    type="button"
+                    className="admin-login__toggle-pw"
+                    onClick={() => setShowPassword(!showPassword)}
+                    aria-label="Toggle password"
+                  >
+                    {showPassword ? <FiEyeOff size={18} /> : <FiEye size={18} />}
+                  </button>
+                </div>
+              </div>
+
+              <button type="submit" className="admin-login__submit" id="admin-login-btn">
+                Đăng nhập
+              </button>
+            </form>
+          )}
 
           <p className="admin-login__switch">
             <Link to="/"><FiArrowLeft size={16} style={{ verticalAlign: 'middle' }} /> Quay về trang chủ</Link>

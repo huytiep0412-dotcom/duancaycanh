@@ -1,9 +1,10 @@
 const express = require('express');
 const router = express.Router();
 const { query } = require('../db');
+const { verifyToken, requireAdmin } = require('../middleware/authMiddleware');
 
 // GET /api/thong-ke
-router.get('/', async (req, res) => {
+router.get('/', verifyToken, requireAdmin, async (req, res) => {
   try {
     const [
       totalProductsResult,

@@ -2,9 +2,11 @@
 const express = require('express')
 const router = express.Router()
 const { query } = require('../db')
+const { verifyToken, requireAdmin } = require('../middleware/authMiddleware')
+const { logAudit } = require('../utils/auditLogger')
 
 // GET /api/thu-chi - Lấy tất cả giao dịch
-router.get('/', async (req, res) => {
+router.get('/', verifyToken, requireAdmin, async (req, res) => {
   try {
     const result = await query(`
       SELECT id, ma_giao_dich, loai, danh_muc, mo_ta, so_tien, ngay_giao_dich, ghi_chu, ngay_tao
@@ -19,7 +21,7 @@ router.get('/', async (req, res) => {
 })
 
 // POST /api/thu-chi - Thêm giao dịch mới
-router.post('/', async (req, res) => {
+router.post('/', verifyToken, requireAdmin, async (req, res) => {
   const { loai, danh_muc, mo_ta, so_tien, ngay_giao_dich, ghi_chu } = req.body
   if (!mo_ta || !so_tien || !loai) {
     return res.status(400).json({ error: 'Thiếu thông tin bắt buộc' })
@@ -40,6 +42,7 @@ router.post('/', async (req, res) => {
       ghi_chu: ghi_chu || ''
     })
     const created = await query('SELECT * FROM ThuChi WHERE id = @id', { id: result.insertId })
+    logAudit(req, 'THEM_THU_CHI', `ThuChi#${result.insertId}`, { loai, so_tien, mo_ta })
     res.status(201).json(created.recordset[0])
   } catch (err) {
     console.error('Lỗi thêm thu chi:', err)
@@ -48,7 +51,7 @@ router.post('/', async (req, res) => {
 })
 
 // PUT /api/thu-chi/:id - Cập nhật giao dịch
-router.put('/:id', async (req, res) => {
+router.put('/:id', verifyToken, requireAdmin, async (req, res) => {
   const { loai, danh_muc, mo_ta, so_tien, ngay_giao_dich, ghi_chu } = req.body
   try {
     await query(`
@@ -69,6 +72,7 @@ router.put('/:id', async (req, res) => {
       ngay: ngay_giao_dich,
       ghi_chu: ghi_chu || ''
     })
+    logAudit(req, 'SUA_THU_CHI', `ThuChi#${req.params.id}`, { loai, so_tien, mo_ta })
     res.json({ message: 'Cập nhật thành công' })
   } catch (err) {
     console.error('Lỗi sửa thu chi:', err)
@@ -77,9 +81,10 @@ router.put('/:id', async (req, res) => {
 })
 
 // DELETE /api/thu-chi/:id - Xóa giao dịch
-router.delete('/:id', async (req, res) => {
+router.delete('/:id', verifyToken, requireAdmin, async (req, res) => {
   try {
     await query(`DELETE FROM ThuChi WHERE id = @id`, { id: req.params.id })
+    logAudit(req, 'XOA_THU_CHI', `ThuChi#${req.params.id}`)
     res.json({ message: 'Đã xóa giao dịch' })
   } catch (err) {
     console.error('Lỗi xóa thu chi:', err)

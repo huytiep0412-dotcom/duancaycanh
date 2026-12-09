@@ -68,6 +68,11 @@ function Footer() {
                 Về Aether Plant Shop
               </Link>
             </li>
+            <li>
+              <Link to="/chinh-sach-bao-mat" className="hover:text-on-primary transition-colors">
+                Chính sách bảo mật
+              </Link>
+            </li>
           </ul>
         </div>
       </div>

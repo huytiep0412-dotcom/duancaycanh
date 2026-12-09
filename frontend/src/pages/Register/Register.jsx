@@ -2,6 +2,7 @@ import { API_ORIGIN } from '../../config'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { FiEye, FiEyeOff, FiMail, FiLock, FiUser } from 'react-icons/fi'
+import { validateStrongPassword } from '../../utils/passwordPolicy'
 import '../Login/Auth.css'
 
 function Register() {
@@ -17,6 +18,11 @@ function Register() {
 
   const handleSubmit = async (e) => {
     e.preventDefault()
+    const pwError = validateStrongPassword(password)
+    if (pwError) {
+      setError(pwError)
+      return
+    }
     if (password !== confirmPassword) {
       setError('Mật khẩu xác nhận không khớp!')
       return
@@ -116,7 +122,7 @@ function Register() {
                   type={showPassword ? 'text' : 'password'}
                   id="register-password"
                   className="auth-form__input"
-                  placeholder="Mật khẩu"
+                  placeholder="Mật khẩu (> 12 ký tự, hoa, thường, số, ký tự đặc biệt)"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   required

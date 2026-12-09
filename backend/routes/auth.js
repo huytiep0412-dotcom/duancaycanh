@@ -3,10 +3,61 @@ const router  = express.Router()
 const bcrypt  = require('bcrypt')
 const jwt     = require('jsonwebtoken')
 const { query } = require('../db')
+const { verifyToken, requireAdmin } = require('../middleware/authMiddleware')
+const { sendSecurityOtpEmail } = require('../utils/emailService')
+const { logAudit } = require('../utils/auditLogger')
+const {
+  getJwtSecret,
+  validateStrongPassword,
+  PASSWORD_MAX_AGE_DAYS,
+  PASSWORD_HISTORY_LIMIT,
+  isPasswordExpired,
+  getPasswordAgeDays,
+  generateTotpSecret,
+  verifyTotpCode,
+  buildOtpAuthUrl,
+  generateEmailOtp,
+  hashOtp,
+} = require('../utils/security')
 
 const SALT_ROUNDS = 10
-const JWT_SECRET  = process.env.JWT_SECRET || 'aether_secret_key_change_in_prod'
 const JWT_EXPIRES = '24h'
+const ADMIN_ROLES = ['Admin', 'Admin Tổng']
+
+function buildAuthPayload(user, extra = {}) {
+  const laAdmin = ADMIN_ROLES.includes(user.vai_tro)
+  const passwordAgeDays = getPasswordAgeDays(user.ngay_doi_mat_khau)
+  const passwordExpired = laAdmin && isPasswordExpired(user.ngay_doi_mat_khau)
+
+  const token = jwt.sign(
+    { id: user.id, email: user.email, vai_tro: user.vai_tro },
+    getJwtSecret(),
+    { expiresIn: JWT_EXPIRES }
+  )
+
+  return {
+    success: true,
+    message: laAdmin ? `Chào mừng Admin ${user.ho_ten}!` : 'Đăng nhập thành công!',
+    token,
+    passwordExpired,
+    passwordAgeDays,
+    passwordMaxAgeDays: PASSWORD_MAX_AGE_DAYS,
+    user: {
+      id: user.id,
+      email: user.email,
+      ho_ten: user.ho_ten,
+      vai_tro: user.vai_tro,
+      anh_dai_dien: user.anh_dai_dien || null,
+      two_factor_enabled: Boolean(user.two_factor_enabled),
+      two_factor_method: user.two_factor_method || 'totp',
+      ngay_doi_mat_khau: user.ngay_doi_mat_khau || null,
+      passwordAgeDays,
+      passwordExpired,
+      la_admin: laAdmin,
+    },
+    ...extra,
+  }
+}
 
 // ─────────────────────────────────────────────────
 // POST /api/auth/register  – Đăng ký tài khoản mới
@@ -14,23 +65,22 @@ const JWT_EXPIRES = '24h'
 router.post('/register', async (req, res) => {
   const { email, mat_khau, ho_ten, so_dien_thoai } = req.body
 
-  // 1. Validate đầu vào
   if (!email || !mat_khau || !ho_ten) {
     return res.status(400).json({
       success: false,
-      message: 'Email, mật khẩu và họ tên là bắt buộc!'
+      message: 'Email, mật khẩu và họ tên là bắt buộc!',
     })
   }
 
-  if (mat_khau.length < 6) {
+  const pwCheck = validateStrongPassword(mat_khau)
+  if (!pwCheck.valid) {
     return res.status(400).json({
       success: false,
-      message: 'Mật khẩu phải có ít nhất 6 ký tự!'
+      message: pwCheck.message,
     })
   }
 
   try {
-    // 2. Kiểm tra email đã tồn tại chưa
     const existCheck = await query(
       `SELECT id FROM NguoiDung WHERE email = @email`,
       { email }
@@ -39,79 +89,63 @@ router.post('/register', async (req, res) => {
     if (existCheck.recordset.length > 0) {
       return res.status(400).json({
         success: false,
-        message: 'Email này đã được đăng ký. Vui lòng dùng email khác!'
+        message: 'Email này đã được đăng ký. Vui lòng dùng email khác!',
       })
     }
 
-    // 3. Hash mật khẩu bằng bcrypt
     const mat_khau_hash = await bcrypt.hash(mat_khau, SALT_ROUNDS)
 
-    // 4. Lưu user mới vào database
     const insertResult = await query(
-      `INSERT INTO NguoiDung (email, mat_khau_hash, ho_ten, so_dien_thoai)
-       VALUES (@email, @mat_khau_hash, @ho_ten, @so_dien_thoai)`,
+      `INSERT INTO NguoiDung (email, mat_khau_hash, ho_ten, so_dien_thoai, ngay_doi_mat_khau)
+       VALUES (@email, @mat_khau_hash, @ho_ten, @so_dien_thoai, NOW())`,
       {
         email,
         mat_khau_hash,
         ho_ten,
-        so_dien_thoai: so_dien_thoai || null
+        so_dien_thoai: so_dien_thoai || null,
       }
+    )
+
+    await query(
+      `INSERT INTO LichSuMatKhau (id_nguoi_dung, mat_khau_hash) VALUES (@id, @hash)`,
+      { id: insertResult.insertId, hash: mat_khau_hash }
     )
 
     const newUserRes = await query(
-      `SELECT id, email, ho_ten, vai_tro FROM NguoiDung WHERE id = @id`,
+      `SELECT id, email, ho_ten, vai_tro, anh_dai_dien, two_factor_enabled, two_factor_method, ngay_doi_mat_khau
+       FROM NguoiDung WHERE id = @id`,
       { id: insertResult.insertId }
     )
     const newUser = newUserRes.recordset[0]
+    const payload = buildAuthPayload(newUser, { message: 'Đăng ký thành công!' })
 
-    // 5. Tạo JWT token ngay sau khi đăng ký (tự động đăng nhập)
-    const token = jwt.sign(
-      { id: newUser.id, email: newUser.email, vai_tro: newUser.vai_tro },
-      JWT_SECRET,
-      { expiresIn: JWT_EXPIRES }
-    )
-
-    return res.status(201).json({
-      success: true,
-      message: 'Đăng ký thành công!',
-      token,
-      user: {
-        id:      newUser.id,
-        email:   newUser.email,
-        ho_ten:  newUser.ho_ten,
-        vai_tro: newUser.vai_tro
-      }
-    })
-
+    return res.status(201).json(payload)
   } catch (err) {
     console.error('[Auth/Register] Error:', err.message)
     return res.status(500).json({
       success: false,
       message: 'Lỗi máy chủ khi đăng ký!',
-      detail:  err.message
     })
   }
 })
 
 // ─────────────────────────────────────────────────
-// POST /api/auth/login  – Đăng nhập chung
-// (Dùng cho cả khách hàng và Admin)
+// POST /api/auth/login  – Đăng nhập chung (hỗ trợ MFA/2FA)
 // ─────────────────────────────────────────────────
 router.post('/login', async (req, res) => {
   const { email, mat_khau } = req.body
 
-  // 1. Validate đầu vào
   if (!email || !mat_khau) {
     return res.status(400).json({
       success: false,
-      message: 'Vui lòng nhập email và mật khẩu!'
+      message: 'Vui lòng nhập email và mật khẩu!',
     })
   }
 
   try {
-    // 2. Tìm user theo email (kèm trạng thái hoạt động)
     const result = await query(
-      `SELECT id, email, ho_ten, mat_khau_hash, vai_tro, anh_dai_dien, dang_hoat_dong
+      `SELECT id, email, ho_ten, mat_khau_hash, vai_tro, anh_dai_dien, dang_hoat_dong,
+              ngay_doi_mat_khau, two_factor_enabled, two_factor_method, two_factor_secret
        FROM NguoiDung
        WHERE email = @email`,
       { email }
@@ -120,62 +154,340 @@ router.post('/login', async (req, res) => {
     if (result.recordset.length === 0) {
       return res.status(401).json({
         success: false,
-        message: 'Email hoặc mật khẩu không đúng!'
+        message: 'Email hoặc mật khẩu không đúng!',
       })
     }
 
     const user = result.recordset[0]
 
-    // 3. Kiểm tra tài khoản bị khóa
     if (!user.dang_hoat_dong) {
       return res.status(403).json({
         success: false,
-        message: 'Tài khoản của bạn đã bị khóa. Vui lòng liên hệ hỗ trợ!'
+        message: 'Tài khoản của bạn đã bị khóa. Vui lòng liên hệ hỗ trợ!',
       })
     }
 
-    // 4. So sánh mật khẩu nhập vào với hash trong DB
     const isMatch = await bcrypt.compare(mat_khau, user.mat_khau_hash)
-
     if (!isMatch) {
+      logAudit(req, 'DANG_NHAP_THAT_BAI', `NguoiDung#${user.id}`, { email }, user)
       return res.status(401).json({
         success: false,
-        message: 'Email hoặc mật khẩu không đúng!'
+        message: 'Email hoặc mật khẩu không đúng!',
       })
     }
 
-    // 5. Kiểm tra quyền Admin để báo lời chào phù hợp
-    const VAI_TRO_ADMIN = ['Admin', 'Admin Tổng']
-    const laAdmin = VAI_TRO_ADMIN.includes(user.vai_tro)
+    // Nếu tài khoản đã bật MFA / 2FA -> yêu cầu bước xác thực mã OTP/TOTP
+    if (user.two_factor_enabled) {
+      const method = user.two_factor_method === 'email' ? 'email' : 'totp'
+      const tempToken = jwt.sign(
+        { id: user.id, purpose: '2fa', method },
+        getJwtSecret(),
+        { expiresIn: '5m' }
+      )
 
-    // 6. Tạo JWT token (Thời hạn 24h)
-    const token = jwt.sign(
-      { id: user.id, email: user.email, vai_tro: user.vai_tro },
-      JWT_SECRET,
-      { expiresIn: JWT_EXPIRES }
-    )
-
-    return res.status(200).json({
-      success: true,
-      message: laAdmin ? `Chào mừng Admin ${user.ho_ten}!` : 'Đăng nhập thành công!',
-      token,
-      user: {
-        id:          user.id,
-        email:       user.email,
-        ho_ten:      user.ho_ten,
-        vai_tro:     user.vai_tro,
-        anh_dai_dien: user.anh_dai_dien,
-        la_admin:    laAdmin // Flag để frontend dễ dàng điều hướng
+      if (method === 'email') {
+        const otp = generateEmailOtp()
+        const otpHash = hashOtp(otp)
+        await query(
+          `UPDATE NguoiDung
+           SET email_otp_hash = @otpHash,
+               email_otp_expires = DATE_ADD(NOW(), INTERVAL 5 MINUTE)
+           WHERE id = @id`,
+          { otpHash, id: user.id }
+        )
+        await sendSecurityOtpEmail(user.email, otp, user.ho_ten)
       }
-    })
 
+      return res.status(200).json({
+        success: true,
+        requires2FA: true,
+        twoFactorMethod: method,
+        tempToken,
+        message:
+          method === 'email'
+            ? 'Mã xác thực OTP đã được gửi tới email của bạn. Vui lòng nhập mã 6 số!'
+            : 'Vui lòng nhập mã 6 số từ ứng dụng Authenticator!',
+      })
+    }
+
+    logAudit(req, 'DANG_NHAP_THANH_CONG', `NguoiDung#${user.id}`, { method: 'password' }, user)
+    return res.status(200).json(buildAuthPayload(user))
   } catch (err) {
     console.error('[Auth/Login] Error:', err.message)
     return res.status(500).json({
       success: false,
       message: 'Lỗi máy chủ khi đăng nhập!',
-      detail:  err.message
     })
+  }
+})
+
+// ─────────────────────────────────────────────────
+// POST /api/auth/verify-2fa  – Xác thực OTP/TOTP bước 2
+// ─────────────────────────────────────────────────
+router.post('/verify-2fa', async (req, res) => {
+  const { tempToken, otp } = req.body
+
+  if (!tempToken || !otp) {
+    return res.status(400).json({
+      success: false,
+      message: 'Thiếu token tạm thời hoặc mã xác thực OTP!',
+    })
+  }
+
+  try {
+    const decoded = jwt.verify(tempToken, getJwtSecret())
+    if (decoded.purpose !== '2fa') {
+      return res.status(401).json({ success: false, message: 'Token 2FA không hợp lệ!' })
+    }
+
+    const result = await query(
+      `SELECT id, email, ho_ten, vai_tro, anh_dai_dien, dang_hoat_dong,
+              ngay_doi_mat_khau, two_factor_enabled, two_factor_method, two_factor_secret,
+              email_otp_hash, email_otp_expires
+       FROM NguoiDung
+       WHERE id = @id AND dang_hoat_dong = 1`,
+      { id: decoded.id }
+    )
+
+    if (!result.recordset.length) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy tài khoản!' })
+    }
+
+    const user = result.recordset[0]
+    const method = user.two_factor_method === 'email' ? 'email' : 'totp'
+
+    if (method === 'totp') {
+      if (!verifyTotpCode(user.two_factor_secret, otp)) {
+        return res.status(401).json({
+          success: false,
+          message: 'Mã Authenticator không đúng hoặc đã hết hạn!',
+        })
+      }
+    } else {
+      const expired = !user.email_otp_expires || new Date(user.email_otp_expires) < new Date()
+      if (!user.email_otp_hash || expired || hashOtp(otp) !== user.email_otp_hash) {
+        return res.status(401).json({
+          success: false,
+          message: 'Mã OTP Email không đúng hoặc đã hết hạn!',
+        })
+      }
+      await query(
+        `UPDATE NguoiDung SET email_otp_hash = NULL, email_otp_expires = NULL WHERE id = @id`,
+        { id: user.id }
+      )
+    }
+
+    logAudit(req, 'XAC_THUC_2FA_THANH_CONG', `NguoiDung#${user.id}`, { method }, user)
+    return res.status(200).json(buildAuthPayload(user))
+  } catch (err) {
+    return res.status(401).json({
+      success: false,
+      message: 'Phiên xác thực 2FA đã hết hạn hoặc không hợp lệ. Vui lòng đăng nhập lại!',
+    })
+  }
+})
+
+// ─────────────────────────────────────────────────
+// POST /api/auth/change-password  – Đổi mật khẩu (chính sách mạnh + chống tái sử dụng)
+// ─────────────────────────────────────────────────
+router.post('/change-password', verifyToken, async (req, res) => {
+  const { mat_khau_cu, mat_khau_moi } = req.body
+
+  if (!mat_khau_cu || !mat_khau_moi) {
+    return res.status(400).json({
+      success: false,
+      message: 'Vui lòng nhập đầy đủ mật khẩu hiện tại và mật khẩu mới!',
+    })
+  }
+
+  const pwCheck = validateStrongPassword(mat_khau_moi)
+  if (!pwCheck.valid) {
+    return res.status(400).json({
+      success: false,
+      message: pwCheck.message,
+    })
+  }
+
+  try {
+    const userRes = await query(
+      `SELECT id, mat_khau_hash FROM NguoiDung WHERE id = @id AND dang_hoat_dong = 1`,
+      { id: req.user.id }
+    )
+    if (!userRes.recordset.length) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy tài khoản!' })
+    }
+
+    const currentHash = userRes.recordset[0].mat_khau_hash
+    const oldMatch = await bcrypt.compare(mat_khau_cu, currentHash)
+    if (!oldMatch) {
+      return res.status(401).json({
+        success: false,
+        message: 'Mật khẩu hiện tại không đúng!',
+      })
+    }
+
+    // Chống tái sử dụng mật khẩu hiện tại & 5 mật khẩu gần nhất trong LichSuMatKhau
+    if (await bcrypt.compare(mat_khau_moi, currentHash)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Mật khẩu mới không được trùng với mật khẩu hiện tại!',
+      })
+    }
+
+    const historyRes = await query(
+      `SELECT mat_khau_hash FROM LichSuMatKhau
+       WHERE id_nguoi_dung = @id
+       ORDER BY ngay_tao DESC
+       LIMIT ${PASSWORD_HISTORY_LIMIT}`,
+      { id: req.user.id }
+    )
+
+    for (const row of historyRes.recordset) {
+      if (await bcrypt.compare(mat_khau_moi, row.mat_khau_hash)) {
+        return res.status(400).json({
+          success: false,
+          message: `Không được tái sử dụng ${PASSWORD_HISTORY_LIMIT} mật khẩu đã dùng gần đây!`,
+        })
+      }
+    }
+
+    const newHash = await bcrypt.hash(mat_khau_moi, SALT_ROUNDS)
+    await query(
+      `UPDATE NguoiDung
+       SET mat_khau_hash = @newHash, ngay_doi_mat_khau = NOW()
+       WHERE id = @id`,
+      { newHash, id: req.user.id }
+    )
+
+    await query(
+      `INSERT INTO LichSuMatKhau (id_nguoi_dung, mat_khau_hash) VALUES (@id, @hash)`,
+      { id: req.user.id, hash: newHash }
+    )
+
+    logAudit(req, 'DOI_MAT_KHAU', `NguoiDung#${req.user.id}`)
+    return res.json({
+      success: true,
+      message: 'Đổi mật khẩu thành công! Chu kỳ 90 ngày đã được đặt lại.',
+      passwordAgeDays: 0,
+      passwordExpired: false,
+    })
+  } catch (err) {
+    console.error('[Auth/ChangePassword] Error:', err.message)
+    return res.status(500).json({
+      success: false,
+      message: 'Lỗi máy chủ khi đổi mật khẩu!',
+    })
+  }
+})
+
+// ─────────────────────────────────────────────────
+// POST /api/auth/2fa/setup  – Tạo secret TOTP cho Admin
+// ─────────────────────────────────────────────────
+router.post('/2fa/setup', verifyToken, requireAdmin, async (req, res) => {
+  try {
+    const secret = generateTotpSecret()
+    const otpauthUrl = buildOtpAuthUrl(req.user.email, secret)
+    return res.json({
+      success: true,
+      secret,
+      otpauthUrl,
+    })
+  } catch (err) {
+    return res.status(500).json({ success: false, message: 'Lỗi tạo cấu hình 2FA!' })
+  }
+})
+
+// ─────────────────────────────────────────────────
+// POST /api/auth/2fa/enable  – Kích hoạt 2FA (TOTP hoặc Email OTP)
+// ─────────────────────────────────────────────────
+router.post('/2fa/enable', verifyToken, requireAdmin, async (req, res) => {
+  const { method = 'totp', secret, otp } = req.body
+
+  try {
+    if (method === 'email') {
+      await query(
+        `UPDATE NguoiDung
+         SET two_factor_enabled = 1, two_factor_method = 'email', two_factor_secret = NULL
+         WHERE id = @id`,
+        { id: req.user.id }
+      )
+      return res.json({
+        success: true,
+        message: 'Đã bật xác thực 2FA qua Email OTP!',
+        two_factor_enabled: true,
+        two_factor_method: 'email',
+      })
+    }
+
+    if (!secret || !otp) {
+      return res.status(400).json({
+        success: false,
+        message: 'Vui lòng cung cấp secret và mã 6 số từ ứng dụng Authenticator để xác nhận!',
+      })
+    }
+
+    if (!verifyTotpCode(secret, otp)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Mã Authenticator không khớp. Vui lòng kiểm tra lại!',
+      })
+    }
+
+    await query(
+      `UPDATE NguoiDung
+       SET two_factor_enabled = 1, two_factor_method = 'totp', two_factor_secret = @secret
+       WHERE id = @id`,
+      { secret, id: req.user.id }
+    )
+
+    return res.json({
+      success: true,
+      message: 'Đã bật xác thực 2FA qua ứng dụng Authenticator!',
+      two_factor_enabled: true,
+      two_factor_method: 'totp',
+    })
+  } catch (err) {
+    console.error('[Auth/2FA Enable] Error:', err.message)
+    return res.status(500).json({ success: false, message: 'Lỗi kích hoạt 2FA!' })
+  }
+})
+
+// ─────────────────────────────────────────────────
+// POST /api/auth/2fa/disable  – Tắt 2FA (yêu cầu xác nhận mật khẩu)
+// ─────────────────────────────────────────────────
+router.post('/2fa/disable', verifyToken, requireAdmin, async (req, res) => {
+  const { mat_khau } = req.body
+  if (!mat_khau) {
+    return res.status(400).json({ success: false, message: 'Vui lòng nhập mật khẩu để xác nhận tắt 2FA!' })
+  }
+
+  try {
+    const userRes = await query(
+      `SELECT id, mat_khau_hash FROM NguoiDung WHERE id = @id`,
+      { id: req.user.id }
+    )
+    if (!userRes.recordset.length) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy tài khoản!' })
+    }
+    const isMatch = await bcrypt.compare(mat_khau, userRes.recordset[0].mat_khau_hash)
+    if (!isMatch) {
+      return res.status(401).json({ success: false, message: 'Mật khẩu xác nhận không đúng!' })
+    }
+
+    await query(
+      `UPDATE NguoiDung
+       SET two_factor_enabled = 0, two_factor_secret = NULL, email_otp_hash = NULL, email_otp_expires = NULL
+       WHERE id = @id`,
+      { id: req.user.id }
+    )
+
+    return res.json({
+      success: true,
+      message: 'Đã tắt xác thực 2FA.',
+      two_factor_enabled: false,
+    })
+  } catch (err) {
+    return res.status(500).json({ success: false, message: 'Lỗi tắt 2FA!' })
   }
 })
 
@@ -184,20 +496,21 @@ router.post('/login', async (req, res) => {
 // ─────────────────────────────────────────────────
 router.get('/me', async (req, res) => {
   const authHeader = req.headers['authorization']
-  const token = authHeader && authHeader.split(' ')[1] // Bearer <token>
+  const token = authHeader && authHeader.split(' ')[1]
 
   if (!token) {
     return res.status(401).json({
       success: false,
-      message: 'Bạn chưa đăng nhập. Vui lòng cung cấp token!'
+      message: 'Bạn chưa đăng nhập. Vui lòng cung cấp token!',
     })
   }
 
   try {
-    const decoded = jwt.verify(token, JWT_SECRET)
+    const decoded = jwt.verify(token, getJwtSecret())
 
     const result = await query(
-      `SELECT id, email, ho_ten, vai_tro, anh_dai_dien, so_dien_thoai, ngay_tao
+      `SELECT id, email, ho_ten, vai_tro, anh_dai_dien, so_dien_thoai, ngay_tao,
+              ngay_doi_mat_khau, two_factor_enabled, two_factor_method
        FROM NguoiDung WHERE id = @id AND dang_hoat_dong = 1`,
       { id: decoded.id }
     )
@@ -207,21 +520,44 @@ router.get('/me', async (req, res) => {
     }
 
     const user = result.recordset[0]
-    const VAI_TRO_ADMIN = ['Admin', 'Admin Tổng']
+    const laAdmin = ADMIN_ROLES.includes(user.vai_tro)
+    const passwordAgeDays = getPasswordAgeDays(user.ngay_doi_mat_khau)
+    const passwordExpired = laAdmin && isPasswordExpired(user.ngay_doi_mat_khau)
 
-    return res.json({ 
-      success: true, 
+    return res.json({
+      success: true,
       user: {
         ...user,
-        la_admin: VAI_TRO_ADMIN.includes(user.vai_tro)
-      }
+        two_factor_enabled: Boolean(user.two_factor_enabled),
+        passwordAgeDays,
+        passwordExpired,
+        passwordMaxAgeDays: PASSWORD_MAX_AGE_DAYS,
+        la_admin: laAdmin,
+      },
     })
-
   } catch (err) {
     return res.status(401).json({
       success: false,
-      message: 'Token không hợp lệ hoặc đã hết hạn!'
+      message: 'Token không hợp lệ hoặc đã hết hạn!',
     })
+  }
+})
+
+// ─────────────────────────────────────────────────
+// GET /api/auth/audit-logs  – Xem nhật ký bảo mật & hoạt động (Admin)
+// ─────────────────────────────────────────────────
+router.get('/audit-logs', verifyToken, requireAdmin, async (req, res) => {
+  try {
+    const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 50, 1), 200)
+    const result = await query(
+      `SELECT id, id_nguoi_dung, email, vai_tro, hanh_dong, doi_tuong, chi_tiet, ip_address, ngay_tao
+       FROM NhatKyHeThong
+       ORDER BY ngay_tao DESC
+       LIMIT ${limit}`
+    )
+    return res.json({ success: true, logs: result.recordset })
+  } catch (err) {
+    return res.status(500).json({ success: false, message: 'Lỗi tải nhật ký hệ thống!' })
   }
 })
 

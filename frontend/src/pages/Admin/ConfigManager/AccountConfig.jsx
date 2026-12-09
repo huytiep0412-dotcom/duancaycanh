@@ -5,6 +5,7 @@ import {
 } from 'react-icons/fi'
 import '../ProductManager.css'
 import './AccountConfig.css'
+import AdminSecurityPanel from './AdminSecurityPanel'
 
 const INITIAL_ADMIN_ACCOUNTS = [
   {
@@ -126,6 +127,8 @@ function AccountConfig() {
           </div>
         </div>
       </div>
+
+      <AdminSecurityPanel onNotify={showToast} />
 
       <div className="cfg-section">
         <div className="pm-table-wrap">

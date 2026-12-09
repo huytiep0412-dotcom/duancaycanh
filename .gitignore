@@ -9,3 +9,5 @@ database
 database2
 .expo/
 *.log
+*.bak
+backups/

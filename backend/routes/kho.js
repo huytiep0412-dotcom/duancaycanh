@@ -1,9 +1,11 @@
 const express = require('express')
 const router = express.Router()
 const { query } = require('../db')
+const { verifyToken, requireAdmin } = require('../middleware/authMiddleware')
+const { logAudit } = require('../utils/auditLogger')
 
 // GET /api/kho - Lấy tồn kho (Admin InventoryManager)
-router.get('/', async (req, res) => {
+router.get('/', verifyToken, requireAdmin, async (req, res) => {
   try {
     const result = await query(`
       SELECT s.id AS ProductID, s.ma_sku, s.ten_san_pham AS Name,
@@ -22,12 +24,13 @@ router.get('/', async (req, res) => {
 })
 
 // PATCH /api/kho/:id - Cập nhật tồn kho
-router.patch('/:id', async (req, res) => {
+router.patch('/:id', verifyToken, requireAdmin, async (req, res) => {
   const { so_luong_kho } = req.body
   try {
     await query(`
       UPDATE SanPham SET so_luong_kho=@so_luong_kho, ngay_nhap_cuoi=NOW() WHERE id=@id
     `, { so_luong_kho, id: req.params.id })
+    logAudit(req, 'CAP_NHAT_KHO', `SanPham#${req.params.id}`, { so_luong_kho })
     res.json({ message: 'Cập nhật tồn kho thành công!' })
   } catch (err) {
     res.status(500).json({ error: 'Lỗi cập nhật kho' })

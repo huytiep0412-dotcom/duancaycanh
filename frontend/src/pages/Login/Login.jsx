@@ -13,6 +13,24 @@ function Login() {
   const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
+  const [twoFactorStep, setTwoFactorStep] = useState(false)
+  const [twoFactorMethod, setTwoFactorMethod] = useState('totp')
+  const [tempToken, setTempToken] = useState('')
+  const [otp, setOtp] = useState('')
+
+  const completeLogin = (data) => {
+    login({ ...data.user, token: data.token })
+    if (data.user.la_admin) {
+      if (data.passwordExpired) {
+        alert('Mật khẩu quản trị của bạn đã quá hạn 90 ngày. Vui lòng đổi mật khẩu mới ngay!')
+        navigate('/admin/config/accounts')
+      } else {
+        navigate('/admin')
+      }
+    } else {
+      navigate('/')
+    }
+  }
 
   const handleSubmit = async (e) => {
     e.preventDefault()
@@ -37,14 +55,39 @@ function Login() {
         throw new Error(data.message || data.error || 'Đăng nhập thất bại')
       }
 
-      login({ ...data.user, token: data.token })
-      
-      // Điều hướng dựa trên vai trò
-      if (data.user.la_admin) {
-        navigate('/admin')
-      } else {
-        navigate('/')
+      if (data.requires2FA) {
+        setTwoFactorStep(true)
+        setTwoFactorMethod(data.twoFactorMethod || 'totp')
+        setTempToken(data.tempToken)
+        return
       }
+
+      completeLogin(data)
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleVerify2FA = async (e) => {
+    e.preventDefault()
+    setError(null)
+    setLoading(true)
+
+    try {
+      const response = await fetch(`${API_ORIGIN}/api/auth/verify-2fa`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tempToken, otp })
+      })
+
+      const data = await response.json()
+      if (!response.ok) {
+        throw new Error(data.message || 'Xác thực 2FA thất bại')
+      }
+
+      completeLogin(data)
     } catch (err) {
       setError(err.message)
     } finally {
@@ -73,59 +116,94 @@ function Login() {
             {error && <div style={{ color: '#d32f2f', background: '#ffebee', padding: '10px', borderRadius: '8px', marginTop: '15px', fontSize: '14px', border: '1px solid #ffcdd2' }}>{error}</div>}
           </div>
 
-          <form className="auth-form" onSubmit={handleSubmit} id="login-form">
-            {/* Email */}
-            <div className="auth-form__group">
-              <div className="auth-form__input-wrapper">
-                <FiMail className="auth-form__input-icon" size={18} />
-                <input
-                  type="email"
-                  id="login-email"
-                  className="auth-form__input"
-                  placeholder="Email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  required
-                  autoComplete="email"
-                />
+          {twoFactorStep ? (
+            <form className="auth-form" onSubmit={handleVerify2FA} id="login-2fa-form">
+              <p style={{ fontSize: '14px', color: '#374151', marginBottom: '12px' }}>
+                {twoFactorMethod === 'email'
+                  ? 'Mã OTP 6 chữ số đã được gửi tới email của bạn. Vui lòng kiểm tra hộp thư:'
+                  : 'Vui lòng nhập mã 6 chữ số từ ứng dụng Authenticator:'}
+              </p>
+              <div className="auth-form__group">
+                <div className="auth-form__input-wrapper">
+                  <FiLock className="auth-form__input-icon" size={18} />
+                  <input
+                    type="text"
+                    className="auth-form__input"
+                    placeholder="Nhập mã OTP 6 chữ số"
+                    value={otp}
+                    onChange={(e) => setOtp(e.target.value)}
+                    maxLength={6}
+                    required
+                    autoFocus
+                  />
+                </div>
               </div>
-            </div>
-
-            {/* Password */}
-            <div className="auth-form__group">
-              <div className="auth-form__input-wrapper">
-                <FiLock className="auth-form__input-icon" size={18} />
-                <input
-                  type={showPassword ? 'text' : 'password'}
-                  id="login-password"
-                  className="auth-form__input"
-                  placeholder="Mật khẩu"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                  autoComplete="current-password"
-                />
-                <button
-                  type="button"
-                  className="auth-form__toggle-pw"
-                  onClick={() => setShowPassword(!showPassword)}
-                  aria-label="Hiển thị hoặc ẩn mật khẩu"
-                >
-                  {showPassword ? <FiEyeOff size={18} /> : <FiEye size={18} />}
-                </button>
+              <button type="submit" className="auth-form__submit" disabled={loading}>
+                {loading ? 'Đang xác thực...' : 'Xác nhận mã 2FA'}
+              </button>
+              <button
+                type="button"
+                onClick={() => { setTwoFactorStep(false); setOtp(''); setError(null) }}
+                style={{ marginTop: '10px', background: 'none', border: 'none', color: '#2d6a4f', cursor: 'pointer', fontSize: '14px' }}
+              >
+                ← Quay lại đăng nhập
+              </button>
+            </form>
+          ) : (
+            <form className="auth-form" onSubmit={handleSubmit} id="login-form">
+              {/* Email */}
+              <div className="auth-form__group">
+                <div className="auth-form__input-wrapper">
+                  <FiMail className="auth-form__input-icon" size={18} />
+                  <input
+                    type="email"
+                    id="login-email"
+                    className="auth-form__input"
+                    placeholder="Email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    required
+                    autoComplete="email"
+                  />
+                </div>
               </div>
-            </div>
 
-            {/* Forgot password */}
-            <div className="auth-form__options">
-              <Link to="/ho-tro" className="auth-form__forgot">Quên mật khẩu?</Link>
-            </div>
+              {/* Password */}
+              <div className="auth-form__group">
+                <div className="auth-form__input-wrapper">
+                  <FiLock className="auth-form__input-icon" size={18} />
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    id="login-password"
+                    className="auth-form__input"
+                    placeholder="Mật khẩu"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    required
+                    autoComplete="current-password"
+                  />
+                  <button
+                    type="button"
+                    className="auth-form__toggle-pw"
+                    onClick={() => setShowPassword(!showPassword)}
+                    aria-label="Hiển thị hoặc ẩn mật khẩu"
+                  >
+                    {showPassword ? <FiEyeOff size={18} /> : <FiEye size={18} />}
+                  </button>
+                </div>
+              </div>
 
-            {/* Submit */}
-            <button type="submit" className="auth-form__submit" id="login-submit-btn" disabled={loading}>
-              {loading ? 'Đang đăng nhập...' : 'Đăng nhập'}
-            </button>
-          </form>
+              {/* Forgot password */}
+              <div className="auth-form__options">
+                <Link to="/ho-tro" className="auth-form__forgot">Quên mật khẩu?</Link>
+              </div>
+
+              {/* Submit */}
+              <button type="submit" className="auth-form__submit" id="login-submit-btn" disabled={loading}>
+                {loading ? 'Đang đăng nhập...' : 'Đăng nhập'}
+              </button>
+            </form>
+          )}
 
           {/* Switch to Register */}
           <p className="auth-page__switch">

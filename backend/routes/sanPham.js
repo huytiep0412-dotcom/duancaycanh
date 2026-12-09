@@ -1,6 +1,8 @@
 const express = require('express')
 const router = express.Router()
 const { query } = require('../db')
+const { verifyToken, requireAdmin } = require('../middleware/authMiddleware')
+const { logAudit } = require('../utils/auditLogger')
 
 // GET /api/san-pham - Lấy tất cả sản phẩm (bao gồm mọi trạng thái cho Admin)
 router.get('/', async (req, res) => {
@@ -261,7 +263,7 @@ router.get('/:id', async (req, res) => {
 })
 
 // POST /api/san-pham - Thêm sản phẩm mới
-router.post('/', async (req, res) => {
+router.post('/', verifyToken, requireAdmin, async (req, res) => {
   const {
     ten_san_pham, ma_sku, id_danh_muc,
     gia_ban, gia_cu, gia_nhap,
@@ -331,7 +333,7 @@ router.post('/', async (req, res) => {
 })
 
 // PUT /api/san-pham/:id - Cập nhật sản phẩm
-router.put('/:id', async (req, res) => {
+router.put('/:id', verifyToken, requireAdmin, async (req, res) => {
   const {
     ten_san_pham, gia_ban, gia_cu, gia_nhap,
     so_luong_kho, so_luong_toi_thieu,
@@ -402,7 +404,7 @@ router.put('/:id', async (req, res) => {
 })
 
 // DELETE /api/san-pham/:id - Xóa sản phẩm
-router.delete('/:id', async (req, res) => {
+router.delete('/:id', verifyToken, requireAdmin, async (req, res) => {
   const id = parseInt(req.params.id)
   try {
     // Xóa ảnh trước (tránh lỗi foreign key nếu không có CASCADE)

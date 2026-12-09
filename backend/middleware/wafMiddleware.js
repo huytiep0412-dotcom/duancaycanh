@@ -10,7 +10,7 @@ const violationMap = new Map()
 const MAX_VIOLATIONS = 5
 const BAN_DURATION_MS = 15 * 60 * 1000
 
-const PASSWORD_KEYS = new Set(['mat_khau', 'mat_khau_cu', 'mat_khau_moi', 'mat_khau_hash', 'password', 'accessToken', 'credential'])
+const PASSWORD_KEYS = new Set(['mat_khau', 'mat_khau_cu', 'mat_khau_moi', 'mat_khau_hash', 'password', 'accessToken', 'credential', 'recaptchaToken'])
 
 const MALICIOUS_PATTERNS = [
   { name: 'XSS_SCRIPT', regex: /<\s*script\b[^>]*>|<\s*\/\s*script\s*>/i },

@@ -74,10 +74,10 @@ const globalLimiter = createLimiter(
   (req) => req.path === '/don-hang/payment-webhook'
 )
 
-// 2. Giới hạn đăng nhập / đăng ký: 10 lần / 15 phút / IP (chống brute-force & spam nick)
+// 2. Giới hạn đăng nhập / đăng ký: 20 lần / 15 phút / IP (kết hợp reCAPTCHA sau 5 lần sai)
 const authLimiter = createLimiter(
   15 * 60 * 1000,
-  10,
+  20,
   'Quá nhiều lần đăng nhập/đăng ký. Vui lòng thử lại sau 15 phút!'
 )
 

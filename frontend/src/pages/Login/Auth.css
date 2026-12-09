@@ -164,6 +164,39 @@
   color: #116C4A;
 }
 
+/* Google reCAPTCHA box */
+.auth-captcha {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 12px;
+  background: #FFFFFF;
+  border: 1.5px solid #DDE4DE;
+  border-radius: 12px;
+}
+
+.auth-captcha__note {
+  font-size: 13px;
+  color: #374151;
+  text-align: center;
+  margin: 0;
+  line-height: 1.45;
+}
+
+.auth-captcha__widget {
+  display: flex;
+  justify-content: center;
+  min-height: 78px;
+}
+
+.auth-captcha__missing {
+  font-size: 13px;
+  color: #B91C1C;
+  text-align: center;
+  margin: 0;
+}
+
 /* Submit button */
 .auth-form__submit {
   margin-top: var(--space-sm);

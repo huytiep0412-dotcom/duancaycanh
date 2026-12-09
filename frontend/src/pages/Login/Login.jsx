@@ -1,5 +1,5 @@
 import { API_ORIGIN } from '../../config'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { FiEye, FiEyeOff, FiMail, FiLock } from 'react-icons/fi'
 import { useAuth } from '../../context/AuthContext'
@@ -7,6 +7,45 @@ import { showToast } from '../../components/Toast/Toast'
 import './Auth.css'
 
 const ENV_GOOGLE_CLIENT_ID = (import.meta.env.VITE_GOOGLE_CLIENT_ID || '').trim()
+const ENV_RECAPTCHA_SITE_KEY = (import.meta.env.VITE_RECAPTCHA_SITE_KEY || '').trim()
+
+function loadRecaptchaScript() {
+  return new Promise((resolve, reject) => {
+    if (window.grecaptcha?.render) {
+      resolve(window.grecaptcha)
+      return
+    }
+
+    const waitReady = () => {
+      let attempts = 0
+      const timer = setInterval(() => {
+        attempts += 1
+        if (window.grecaptcha?.ready) {
+          clearInterval(timer)
+          window.grecaptcha.ready(() => resolve(window.grecaptcha))
+        } else if (attempts >= 80) {
+          clearInterval(timer)
+          reject(new Error('Không thể tải Google reCAPTCHA. Vui lòng thử lại!'))
+        }
+      }, 100)
+    }
+
+    const existing = document.querySelector('script[data-recaptcha="v2"]')
+    if (existing) {
+      waitReady()
+      return
+    }
+
+    const script = document.createElement('script')
+    script.src = 'https://www.google.com/recaptcha/api.js?render=explicit&hl=vi'
+    script.async = true
+    script.defer = true
+    script.dataset.recaptcha = 'v2'
+    script.onload = waitReady
+    script.onerror = () => reject(new Error('Không thể kết nối tới dịch vụ Google reCAPTCHA!'))
+    document.head.appendChild(script)
+  })
+}
 
 function loadGoogleIdentityScript() {
   return new Promise((resolve, reject) => {
@@ -58,27 +97,97 @@ function Login() {
   const [loading, setLoading] = useState(false)
   const [googleLoading, setGoogleLoading] = useState(false)
   const [googleClientId, setGoogleClientId] = useState(ENV_GOOGLE_CLIENT_ID)
+  const [recaptchaSiteKey, setRecaptchaSiteKey] = useState(ENV_RECAPTCHA_SITE_KEY)
+  const [requiresCaptcha, setRequiresCaptcha] = useState(false)
+  const [recaptchaToken, setRecaptchaToken] = useState('')
+  const [recaptchaLoadError, setRecaptchaLoadError] = useState(null)
   const [error, setError] = useState(null)
   const [twoFactorStep, setTwoFactorStep] = useState(false)
   const [twoFactorMethod, setTwoFactorMethod] = useState('totp')
   const [tempToken, setTempToken] = useState('')
   const [otp, setOtp] = useState('')
+  const recaptchaContainerRef = useRef(null)
+  const recaptchaWidgetIdRef = useRef(null)
+
+  const resetRecaptcha = useCallback(() => {
+    setRecaptchaToken('')
+    if (window.grecaptcha?.reset && recaptchaWidgetIdRef.current !== null) {
+      try {
+        window.grecaptcha.reset(recaptchaWidgetIdRef.current)
+      } catch {
+        // Ignore reset errors if widget was already unmounted
+      }
+    }
+  }, [])
 
   useEffect(() => {
-    if (ENV_GOOGLE_CLIENT_ID) return
     let active = true
-    fetch(`${API_ORIGIN}/api/auth/google-config`)
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (active && data?.clientId) {
-          setGoogleClientId(data.clientId)
-        }
-      })
-      .catch(() => {})
+    if (!ENV_GOOGLE_CLIENT_ID) {
+      fetch(`${API_ORIGIN}/api/auth/google-config`)
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (active && data?.clientId) {
+            setGoogleClientId(data.clientId)
+          }
+        })
+        .catch(() => {})
+    }
+    if (!ENV_RECAPTCHA_SITE_KEY) {
+      fetch(`${API_ORIGIN}/api/auth/recaptcha-config`)
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (active && data?.siteKey) {
+            setRecaptchaSiteKey(data.siteKey)
+          }
+        })
+        .catch(() => {})
+    }
     return () => {
       active = false
     }
   }, [])
+
+  useEffect(() => {
+    if (!requiresCaptcha || twoFactorStep || !recaptchaSiteKey) return
+    const containerEl = recaptchaContainerRef.current
+    if (!containerEl) return
+    let cancelled = false
+    setRecaptchaLoadError(null)
+
+    loadRecaptchaScript()
+      .then((grecaptcha) => {
+        if (cancelled) return
+        if (recaptchaWidgetIdRef.current !== null) return
+
+        containerEl.innerHTML = ''
+        recaptchaWidgetIdRef.current = grecaptcha.render(containerEl, {
+          sitekey: recaptchaSiteKey,
+          hl: 'vi',
+          callback: (token) => {
+            setRecaptchaToken(token || '')
+            setError(null)
+          },
+          'expired-callback': () => {
+            setRecaptchaToken('')
+          },
+          'error-callback': () => {
+            setRecaptchaToken('')
+            setRecaptchaLoadError('reCAPTCHA gặp sự cố, vui lòng thử tải lại trang.')
+          },
+        })
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setRecaptchaLoadError(err.message)
+        }
+      })
+
+    return () => {
+      cancelled = true
+      recaptchaWidgetIdRef.current = null
+      containerEl.innerHTML = ''
+    }
+  }, [requiresCaptcha, twoFactorStep, recaptchaSiteKey])
 
   const completeLogin = (data) => {
     login({ ...data.user, token: data.token })
@@ -112,25 +221,46 @@ function Login() {
   const handleSubmit = async (e) => {
     e.preventDefault()
     setError(null)
+
+    if (requiresCaptcha && !recaptchaToken) {
+      setError('Vui lòng tích vào ô "Tôi không phải người máy" để tiếp tục đăng nhập!')
+      return
+    }
+
     setLoading(true)
 
     try {
+      const payload = {
+        email,
+        mat_khau: password,
+      }
+      if (requiresCaptcha) {
+        payload.recaptchaToken = recaptchaToken
+      }
+
       const response = await fetch(`${API_ORIGIN}/api/auth/login`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json'
         },
-        body: JSON.stringify({
-          email,
-          mat_khau: password
-        })
+        body: JSON.stringify(payload)
       })
 
       const data = await response.json()
 
+      if (data.requiresCaptcha) {
+        setRequiresCaptcha(true)
+      }
+
       if (!response.ok) {
+        if (requiresCaptcha || data.requiresCaptcha) {
+          resetRecaptcha()
+        }
         throw new Error(data.message || data.error || 'Đăng nhập thất bại')
       }
+
+      setRequiresCaptcha(false)
+      setRecaptchaToken('')
 
       if (data.requires2FA) {
         setTwoFactorStep(true)
@@ -348,6 +478,25 @@ function Login() {
               <div className="auth-form__options">
                 <Link to="/ho-tro" className="auth-form__forgot">Quên mật khẩu?</Link>
               </div>
+
+              {/* Google reCAPTCHA v2 (hiển thị sau 5 lần đăng nhập sai) */}
+              {requiresCaptcha && (
+                <div className="auth-captcha" id="login-recaptcha-box">
+                  <p className="auth-captcha__note">
+                    Vui lòng xác nhận bạn không phải người máy để tiếp tục đăng nhập:
+                  </p>
+                  {recaptchaSiteKey ? (
+                    <div className="auth-captcha__widget" ref={recaptchaContainerRef} />
+                  ) : (
+                    <p className="auth-captcha__missing">
+                      Chưa cấu hình <code>RECAPTCHA_SITE_KEY</code> trong <code>backend/.env</code>.
+                    </p>
+                  )}
+                  {recaptchaLoadError && (
+                    <p className="auth-captcha__missing">{recaptchaLoadError}</p>
+                  )}
+                </div>
+              )}
 
               {/* Submit */}
               <button type="submit" className="auth-form__submit" id="login-submit-btn" disabled={loading || googleLoading}>

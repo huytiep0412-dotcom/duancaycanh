@@ -1,3 +1,4 @@
+import { API_ORIGIN } from '../../config'
 import React, { useState, useEffect } from 'react';
 import './AboutUs.css';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -11,7 +12,7 @@ const AboutUs = () => {
   useEffect(() => {
     const fetchExperts = async () => {
       try {
-        const response = await fetch('http://localhost:5000/api/experts');
+        const response = await fetch(`${API_ORIGIN}/api/experts`);
         const data = await response.json();
         if (data.success) {
           setTeamMembers(data.data);

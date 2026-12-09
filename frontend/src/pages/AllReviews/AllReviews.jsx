@@ -1,3 +1,4 @@
+import { API_ORIGIN } from '../../config'
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { FiStar, FiArrowLeft } from 'react-icons/fi';
@@ -12,7 +13,7 @@ const AllReviews = () => {
 
   useEffect(() => {
     window.scrollTo(0, 0);
-    fetch('http://localhost:5000/api/contact/all-testimonials')
+    fetch(`${API_ORIGIN}/api/contact/all-testimonials`)
       .then(res => res.json())
       .then(data => {
         if (data.success) {

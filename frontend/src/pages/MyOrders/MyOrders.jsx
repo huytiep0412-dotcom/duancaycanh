@@ -1,3 +1,4 @@
+import { API_ORIGIN } from '../../config'
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { FiPackage, FiClock, FiChevronRight, FiMapPin, FiX } from 'react-icons/fi'
@@ -5,7 +6,7 @@ import { useAuth } from '../../context/AuthContext'
 import { useCart } from '../../context/CartContext'
 import './MyOrders.css'
 
-const API = 'http://localhost:5000/api'
+const API = `${API_ORIGIN}/api`
 
 function MyOrders() {
   const [orders, setOrders] = useState([])

@@ -1,9 +1,10 @@
+import { API_ORIGIN } from '../../config'
 import { useState, useEffect } from 'react'
 import { FiX, FiPackage, FiClock, FiCheckCircle, FiTruck, FiAlertCircle, FiShoppingBag, FiMapPin, FiArrowRight, FiUser } from 'react-icons/fi'
 import { useAuth } from '../../context/AuthContext'
 import './MyOrdersModal.css'
 
-const API = 'http://localhost:5000'
+const API = API_ORIGIN
 
 const STATUS_ICONS = {
   'Chờ xác nhận': <FiClock />,

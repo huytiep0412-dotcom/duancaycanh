@@ -1,3 +1,4 @@
+import { API_ORIGIN } from '../../config'
 import { useState, useEffect, useCallback } from 'react'
 import {
   FiSearch, FiCheck, FiX, FiEye, FiTrash2, FiEdit2, FiUser,
@@ -5,7 +6,7 @@ import {
 } from 'react-icons/fi'
 import '../Admin/ProductManager.css'
 
-const API = 'http://localhost:5000'
+const API = API_ORIGIN
 const formatPrice = (price) => new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(price)
 
 function UserManager() {

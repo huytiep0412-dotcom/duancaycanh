@@ -1,3 +1,4 @@
+import { API_ORIGIN } from '../../config'
 import { useState, useEffect, useRef } from 'react'
 import { Outlet, useNavigate, useLocation, Link } from 'react-router-dom'
 import {
@@ -25,7 +26,7 @@ function AdminLayout() {
   const fetchNotifications = async () => {
     try {
       if (!token) return
-      const res = await fetch('http://localhost:5000/api/notifications/admin', {
+      const res = await fetch(`${API_ORIGIN}/api/notifications/admin`, {
         headers: {
           'Authorization': `Bearer ${token}`
         }

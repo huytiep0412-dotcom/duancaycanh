@@ -1,3 +1,4 @@
+import { API_ORIGIN } from '../../config'
 import { useState, useEffect, useCallback } from 'react'
 import {
   FiSearch, FiCheck, FiX, FiMessageSquare, FiSend,
@@ -28,7 +29,7 @@ function FeedbackManager() {
   const fetchFeedbacks = useCallback(async () => {
     setLoading(true)
     try {
-      const res = await axios.get('http://localhost:5000/api/contact/admin', {
+      const res = await axios.get(`${API_ORIGIN}/api/contact/admin`, {
         headers: { Authorization: `Bearer ${token}` }
       })
       if (res.data.success) {
@@ -54,7 +55,7 @@ function FeedbackManager() {
     
     setIsSubmitting(true)
     try {
-      const res = await axios.post(`http://localhost:5000/api/contact/${modal.item.id}/respond`, 
+      const res = await axios.post(`${API_ORIGIN}/api/contact/${modal.item.id}/respond`, 
         { phan_hoi_admin: response },
         { headers: { Authorization: `Bearer ${token}` } }
       )

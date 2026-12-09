@@ -1,3 +1,4 @@
+import { API_ORIGIN } from '../../config'
 import { useState, useEffect } from 'react'
 import { FiPackage, FiShoppingBag, FiUsers, FiDollarSign, FiTrendingUp, FiTrendingDown, FiFileText, FiStar, FiBox } from 'react-icons/fi'
 import '../Admin/ProductManager.css'
@@ -17,7 +18,7 @@ function Dashboard() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetch('http://localhost:5000/api/thong-ke')
+    fetch(`${API_ORIGIN}/api/thong-ke`)
       .then(res => res.json())
       .then(result => {
         setData(result);

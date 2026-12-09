@@ -1,3 +1,4 @@
+import { API_ORIGIN } from '../../config'
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { 
@@ -7,7 +8,7 @@ import {
 import { useAuth } from '../../context/AuthContext'
 import './Profile.css'
 
-const API = 'http://localhost:5000/api'
+const API = `${API_ORIGIN}/api`
 
 function Profile() {
   const { currentUser, login } = useAuth()

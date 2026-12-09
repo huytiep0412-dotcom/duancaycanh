@@ -1,3 +1,4 @@
+import { API_ORIGIN } from '../../config'
 import { useState, useEffect, useCallback } from 'react'
 import {
   FiSearch, FiPlus, FiCheck, FiX, FiTrash2, FiEye, FiEdit2,
@@ -6,7 +7,7 @@ import {
 } from 'react-icons/fi'
 import '../Admin/ProductManager.css'
 
-const API = 'http://localhost:5000'
+const API = API_ORIGIN
 const TYPES = ['Thu', 'Chi']
 const CATEGORIES_THU = ['Bán hàng', 'Dịch vụ', 'Khác']
 const CATEGORIES_CHI = ['Nhập hàng', 'Vận chuyển', 'Marketing', 'Nhân sự', 'Tiện ích', 'Khác']

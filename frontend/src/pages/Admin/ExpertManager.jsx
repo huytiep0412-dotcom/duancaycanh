@@ -1,3 +1,4 @@
+import { API_ORIGIN } from '../../config'
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -27,7 +28,7 @@ const ExpertManager = () => {
 
   const fetchExperts = async () => {
     try {
-      const response = await axios.get('http://localhost:5000/api/experts');
+      const response = await axios.get(`${API_ORIGIN}/api/experts`);
       if (response.data.success) {
         setExperts(response.data.data);
       }
@@ -66,10 +67,10 @@ const ExpertManager = () => {
 
     try {
       if (id === 'new') {
-        const res = await axios.post('http://localhost:5000/api/experts', formData);
+        const res = await axios.post(`${API_ORIGIN}/api/experts`, formData);
         if (res.data.success) showNotification('success', 'Thêm chuyên gia thành công');
       } else {
-        const res = await axios.put(`http://localhost:5000/api/experts/${id}`, formData);
+        const res = await axios.put(`${API_ORIGIN}/api/experts/${id}`, formData);
         if (res.data.success) showNotification('success', 'Cập nhật thông tin thành công');
       }
       setEditingId(null);
@@ -83,7 +84,7 @@ const ExpertManager = () => {
   const handleDelete = async (id) => {
     if (window.confirm('Bạn có chắc chắn muốn xóa chuyên gia này?')) {
       try {
-        await axios.delete(`http://localhost:5000/api/experts/${id}`);
+        await axios.delete(`${API_ORIGIN}/api/experts/${id}`);
         showNotification('success', 'Đã xóa chuyên gia');
         fetchExperts();
       } catch (error) {

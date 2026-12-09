@@ -1,3 +1,4 @@
+import { API_ORIGIN } from '../../config'
 import { useState, useEffect, useCallback, useRef } from 'react'
 import {
   FiSearch, FiPlus, FiTrash2, FiEdit2, FiEye, FiCopy,
@@ -7,7 +8,7 @@ import {
 import '../Admin/ProductManager.css'
 
 const CATEGORIES = ['Plant Care', 'Indoor Garden', 'Succulents', 'Plant Tips', 'Outdoor', 'DIY', 'News']
-const API = 'http://localhost:5000'
+const API = API_ORIGIN
 
 const generateId = () => 'BL' + String(Date.now()).slice(-6) + Math.random().toString(36).slice(-3).toUpperCase()
 

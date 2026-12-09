@@ -1,9 +1,10 @@
+import { API_ORIGIN } from '../../config'
 import { useState } from 'react';
 import { FiStar } from 'react-icons/fi';
 import { useAuth } from '../../context/AuthContext';
 import './InteractiveStarRating.css';
 
-const API_BASE = 'http://localhost:5000/api';
+const API_BASE = `${API_ORIGIN}/api`;
 
 function InteractiveStarRating({ product }) {
   const { currentUser } = useAuth();

@@ -1,9 +1,10 @@
+import { API_ORIGIN } from '../../config'
 import { useState, useEffect } from 'react'
 import { FiX, FiUser, FiPhone, FiMapPin, FiMail, FiSave, FiLoader, FiLock, FiCamera } from 'react-icons/fi'
 import { useAuth } from '../../context/AuthContext'
 import './UserProfileModal.css'
 
-const API = 'http://localhost:5000/api'
+const API = `${API_ORIGIN}/api`
 
 function UserProfileModal({ isOpen, onClose }) {
   const { currentUser, login } = useAuth()

@@ -1,3 +1,4 @@
+import { API_ORIGIN } from '../../config'
 import { useState, useEffect, useCallback, useRef } from 'react'
 import {
   FiSearch, FiPlus, FiTrash2, FiEdit2, FiEye, FiCopy,
@@ -11,7 +12,7 @@ import './ProductManager.css'
 /* ─── Sample Data ─── */
 const PRODUCT_TYPES = ['Cây Trong Nhà', 'Cây Ngoài Trời', 'Sen Đá & Xương Rồng', 'Chăm Sóc Cây', 'Chậu & Bình Hoa', 'Hạt Giống & Củ']
 const UNITS = ['Chậu', 'Cây', 'Bó', 'Set']
-const API = 'http://localhost:5000'
+const API = API_ORIGIN
 
 const generateId = () => 'SP' + String(Date.now()).slice(-6) + Math.random().toString(36).slice(-3).toUpperCase()
 

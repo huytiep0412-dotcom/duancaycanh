@@ -1,0 +1,213 @@
+.my-orders-page {
+  min-height: 100vh;
+  background: #FAF9F6;
+  padding: 40px 20px;
+  font-family: "Plus Jakarta Sans", sans-serif;
+}
+
+.orders-container {
+  max-width: 900px;
+  margin: 0 auto;
+}
+
+.orders-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 40px;
+  animation: fadeInDown 0.6s ease;
+}
+
+.title-area {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.main-icon {
+  font-size: 40px;
+  color: #1B4332;
+  background: #EBF3EC;
+  padding: 14px;
+  border-radius: 16px;
+}
+
+.title-area h1 {
+  margin: 0;
+  font-family: "Playfair", serif;
+  font-size: 32px;
+  color: #1B4332;
+  font-weight: 600;
+}
+
+.title-area p {
+  margin: 5px 0 0 0;
+  color: #4B5563;
+}
+
+.back-home-btn {
+  background: #1B4332;
+  color: #FFFFFF;
+  border: none;
+  padding: 12px 24px;
+  border-radius: 9999px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 150ms ease-out;
+}
+
+.back-home-btn:hover {
+  background: #116C4A;
+  transform: translateY(-1px);
+  box-shadow: 0 8px 18px rgba(27, 67, 50, 0.18);
+}
+
+.orders-list {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.order-card-v3 {
+  background: #FFFFFF;
+  border-radius: 16px;
+  padding: 24px;
+  border: 1px solid #DDE4DE;
+  transition: all 150ms ease-out;
+  animation: fadeInUp 0.6s ease;
+}
+
+.order-card-v3:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px rgba(27, 67, 50, 0.08);
+  border-color: #1B4332;
+}
+
+.order-id-section {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+}
+
+.order-tag {
+  font-family: "Red Hat Mono", monospace;
+  font-weight: 600;
+  font-size: 13px;
+  color: #1B4332;
+  background: #EBF3EC;
+  padding: 6px 14px;
+  border-radius: 9999px;
+}
+
+.status-pill {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 6px 15px;
+  border-radius: 50px;
+}
+
+.status-pill.chờ-xác-nhận { background: #fff3e0; color: #ef6c00; }
+.status-pill.đang-giao { background: #e3f2fd; color: #1976d2; }
+.status-pill.đã-giao { background: #e8f5e9; color: #2e7d32; }
+.status-pill.chờ-thanh-toán { background: #f1f2f6; color: #636e72; border: 1px solid #ddd; }
+.status-pill.thanh-toán-thất-bại { background: #fff5f5; color: #e53e3e; border: 1px solid #feb2b2; }
+
+.order-details-grid {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 20px;
+  padding: 20px 0;
+  border-top: 1px solid #f1f2f6;
+  border-bottom: 1px solid #f1f2f6;
+}
+
+.detail-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #636e72;
+  font-size: 14px;
+}
+
+.addr-text {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.order-footer-v3 {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 20px;
+}
+
+.total-info p {
+  margin: 0;
+  font-size: 12px;
+  color: #636e72;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.total-info .price {
+  font-size: 20px;
+  font-weight: 700;
+  color: #1B4332;
+}
+
+.view-detail-btn {
+  background: #FFFFFF;
+  border: 1.5px solid #DDE4DE;
+  color: #1F2937;
+  padding: 10px 20px;
+  border-radius: 9999px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  transition: all 150ms ease-out;
+}
+
+.view-detail-btn:hover {
+  background: #EBF3EC;
+  border-color: #1B4332;
+  color: #1B4332;
+}
+
+.empty-orders {
+  text-align: center;
+  padding: 80px 24px;
+  background: #FFFFFF;
+  border: 1px solid #DDE4DE;
+  border-radius: 16px;
+  color: #4B5563;
+}
+
+.empty-orders h2 {
+  font-family: "Playfair", serif;
+  color: #1B4332;
+  margin-top: 20px;
+}
+.empty-orders button {
+  margin-top: 20px;
+  background: #1B4332;
+  color: #FFFFFF;
+  border: none;
+  padding: 14px 32px;
+  border-radius: 9999px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+@keyframes fadeInDown {
+  from { opacity: 0; transform: translateY(-20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes fadeInUp {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
+}

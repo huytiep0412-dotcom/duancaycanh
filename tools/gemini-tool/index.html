@@ -1,0 +1,583 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gemini API Key Checker & Multi-Model Studio</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --panel-2: #0b1220;
+      --border: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #22c55e;
+      --accent-2: #38bdf8;
+      --danger: #ef4444;
+      --warn: #f59e0b;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    header {
+      padding: 14px 20px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    header h1 {
+      font-size: 16px;
+      font-weight: 700;
+      color: #fff;
+      margin-right: auto;
+    }
+    .key-bar {
+      display: flex;
+      gap: 8px;
+      flex: 1;
+      max-width: 720px;
+    }
+    input[type="password"], input[type="text"], textarea, select {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 9px 12px;
+      font-size: 13px;
+      outline: none;
+    }
+    input:focus, textarea:focus, select:focus { border-color: var(--accent-2); }
+    .key-bar input { flex: 1; font-family: monospace; }
+    button {
+      background: var(--accent);
+      color: #052e16;
+      border: none;
+      border-radius: 8px;
+      padding: 9px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: opacity 0.15s;
+    }
+    button:hover { opacity: 0.9; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    button.secondary {
+      background: #334155;
+      color: var(--text);
+    }
+    button.info {
+      background: var(--accent-2);
+      color: #082f49;
+    }
+
+    main {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 360px 1fr;
+      overflow: hidden;
+    }
+    .sidebar {
+      background: var(--panel);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .sidebar-head {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .stats {
+      font-size: 12px;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .model-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .model-item {
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: var(--panel-2);
+      border: 1px solid transparent;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .model-item:hover { border-color: var(--border); }
+    .model-item.active { border-color: var(--accent-2); background: #172554; }
+    .model-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .model-name {
+      font-family: monospace;
+      font-size: 13px;
+      font-weight: 600;
+      color: #fff;
+      word-break: break-all;
+    }
+    .badge {
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 9999px;
+      font-weight: 600;
+      flex-shrink: 0;
+    }
+    .badge.ok { background: rgba(34,197,94,0.2); color: #4ade80; }
+    .badge.fail { background: rgba(239,68,68,0.2); color: #f87171; }
+    .badge.idle { background: rgba(148,163,184,0.15); color: var(--muted); }
+    .model-meta { font-size: 11px; color: var(--muted); }
+
+    .workspace {
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .chat-header {
+      padding: 12px 18px;
+      border-bottom: 1px solid var(--border);
+      background: var(--panel-2);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .chat-header .selected {
+      font-family: monospace;
+      font-weight: 700;
+      color: var(--accent-2);
+      margin-right: auto;
+    }
+    .chat-messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .msg {
+      max-width: 82%;
+      padding: 11px 14px;
+      border-radius: 12px;
+      font-size: 14px;
+      line-height: 1.55;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .msg.user {
+      align-self: flex-end;
+      background: #1d4ed8;
+      color: #fff;
+    }
+    .msg.model {
+      align-self: flex-start;
+      background: var(--panel);
+      border: 1px solid var(--border);
+    }
+    .msg.error {
+      align-self: center;
+      background: rgba(239,68,68,0.15);
+      border: 1px solid var(--danger);
+      color: #fca5a5;
+      max-width: 95%;
+    }
+    .msg img {
+      max-width: 240px;
+      border-radius: 8px;
+      margin-bottom: 6px;
+      display: block;
+    }
+    .composer {
+      padding: 14px 18px;
+      background: var(--panel);
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .composer-row {
+      display: flex;
+      gap: 8px;
+      align-items: flex-end;
+    }
+    .composer textarea {
+      flex: 1;
+      resize: none;
+      min-height: 46px;
+      max-height: 140px;
+    }
+    .img-preview {
+      display: none;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .img-preview img { height: 40px; border-radius: 6px; }
+    @media (max-width: 840px) {
+      main { grid-template-columns: 1fr; grid-template-rows: 260px 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Gemini API Checker &amp; Studio</h1>
+    <div class="key-bar">
+      <input id="apiKey" type="password" placeholder="Dán Gemini API Key (AIza...) vào đây..." />
+      <button class="secondary" id="toggleKeyBtn" type="button">Hiện</button>
+      <button id="checkBtn" type="button">1. Quét Model</button>
+      <button class="info" id="testAllBtn" type="button" disabled>2. Test thực tế</button>
+    </div>
+  </header>
+
+  <main>
+    <aside class="sidebar">
+      <div class="sidebar-head">
+        <input id="searchModel" type="text" placeholder="Lọc tên model (vd: flash, pro, 2.5)..." />
+        <div class="stats">
+          <span id="statsText">Chưa quét API key</span>
+          <label style="cursor:pointer;">
+            <input id="onlyOk" type="checkbox" /> Chỉ hiện OK
+          </label>
+        </div>
+      </div>
+      <div class="model-list" id="modelList"></div>
+    </aside>
+
+    <section class="workspace">
+      <div class="chat-header">
+        <span>Model đang chọn:</span>
+        <span class="selected" id="activeModelLabel">(Chưa chọn model)</span>
+        <label style="font-size:12px; color:var(--muted);">
+          Temp:
+          <input id="tempInput" type="number" min="0" max="2" step="0.1" value="0.7" style="width:62px; padding:5px 8px;" />
+        </label>
+        <button class="secondary" id="clearChatBtn" type="button">Xóa chat</button>
+      </div>
+
+      <div class="chat-messages" id="chatMessages">
+        <div class="msg model">Nhập Gemini API Key ở trên rồi bấm <strong>"1. Quét Model"</strong> và <strong>"2. Test thực tế"</strong>. Sau đó chọn bất kỳ model nào màu xanh (OK) bên trái để chat trực tiếp!</div>
+      </div>
+
+      <div class="composer">
+        <input id="systemPrompt" type="text" placeholder="System instruction (tuỳ chọn, vd: Trả lời ngắn gọn bằng tiếng Việt)..." />
+        <div class="img-preview" id="imgPreview">
+          <img id="imgThumb" alt="preview" />
+          <span id="imgName"></span>
+          <button class="secondary" id="removeImgBtn" type="button" style="padding:4px 8px; font-size:11px;">Bỏ ảnh</button>
+        </div>
+        <div class="composer-row">
+          <input id="fileInput" type="file" accept="image/*" style="display:none;" />
+          <button class="secondary" id="attachBtn" type="button" title="Đính kèm ảnh (cho model Vision)">+ Ảnh</button>
+          <textarea id="promptInput" rows="2" placeholder="Nhập tin nhắn... (Enter để gửi, Shift+Enter xuống dòng)"></textarea>
+          <button id="sendBtn" type="button" disabled>Gửi</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const BASE = 'https://generativelanguage.googleapis.com/v1beta';
+    const els = {
+      apiKey: document.getElementById('apiKey'),
+      toggleKeyBtn: document.getElementById('toggleKeyBtn'),
+      checkBtn: document.getElementById('checkBtn'),
+      testAllBtn: document.getElementById('testAllBtn'),
+      searchModel: document.getElementById('searchModel'),
+      onlyOk: document.getElementById('onlyOk'),
+      statsText: document.getElementById('statsText'),
+      modelList: document.getElementById('modelList'),
+      activeModelLabel: document.getElementById('activeModelLabel'),
+      tempInput: document.getElementById('tempInput'),
+      clearChatBtn: document.getElementById('clearChatBtn'),
+      chatMessages: document.getElementById('chatMessages'),
+      systemPrompt: document.getElementById('systemPrompt'),
+      fileInput: document.getElementById('fileInput'),
+      attachBtn: document.getElementById('attachBtn'),
+      imgPreview: document.getElementById('imgPreview'),
+      imgThumb: document.getElementById('imgThumb'),
+      imgName: document.getElementById('imgName'),
+      removeImgBtn: document.getElementById('removeImgBtn'),
+      promptInput: document.getElementById('promptInput'),
+      sendBtn: document.getElementById('sendBtn'),
+    };
+
+    let allModels = [];
+    let statusMap = {}; // id -> { state: 'ok'|'fail'|'testing', ms, error }
+    let activeModel = '';
+    let chatHistory = [];
+    let attachedImage = null; // { mimeType, base64, dataUrl, name }
+
+    els.toggleKeyBtn.onclick = () => {
+      const hidden = els.apiKey.type === 'password';
+      els.apiKey.type = hidden ? 'text' : 'password';
+      els.toggleKeyBtn.textContent = hidden ? 'Ẩn' : 'Hiện';
+    };
+
+    function renderModels() {
+      const q = els.searchModel.value.trim().toLowerCase();
+      const onlyOk = els.onlyOk.checked;
+      els.modelList.innerHTML = '';
+
+      const filtered = allModels.filter(m => {
+        const id = m.id.toLowerCase();
+        if (q && !id.includes(q)) return false;
+        if (onlyOk && statusMap[m.id]?.state !== 'ok') return false;
+        return true;
+      });
+
+      const okCount = Object.values(statusMap).filter(s => s.state === 'ok').length;
+      const testedCount = Object.values(statusMap).filter(s => s.state === 'ok' || s.state === 'fail').length;
+      els.statsText.textContent = `${filtered.length}/${allModels.length} model` + (testedCount ? ` • ${okCount} OK` : '');
+
+      for (const m of filtered) {
+        const st = statusMap[m.id];
+        const div = document.createElement('div');
+        div.className = 'model-item' + (activeModel === m.id ? ' active' : '');
+        const badgeClass = st?.state === 'ok' ? 'ok' : st?.state === 'fail' ? 'fail' : 'idle';
+        const badgeText = st?.state === 'ok'
+          ? `OK (${st.ms}ms)`
+          : st?.state === 'fail'
+            ? `FAIL ${st.status || ''}`
+            : st?.state === 'testing'
+              ? 'Testing...'
+              : (m.canChat ? 'Chat' : m.methods[0] || 'Other');
+
+        div.innerHTML = `
+          <div class="model-top">
+            <span class="model-name">${m.id}</span>
+            <span class="badge ${badgeClass}">${badgeText}</span>
+          </div>
+          <div class="model-meta">${st?.error ? st.error.slice(0, 85) : (m.displayName || m.methods.join(', '))}</div>
+        `;
+        div.onclick = () => {
+          if (!m.canChat) {
+            appendMsg('error', `Model "${m.id}" không hỗ trợ generateContent (${m.methods.join(', ')}).`);
+            return;
+          }
+          activeModel = m.id;
+          chatHistory = [];
+          els.activeModelLabel.textContent = activeModel;
+          els.sendBtn.disabled = false;
+          renderModels();
+          appendMsg('model', `Đã chuyển sang model: ${activeModel}. Bạn có thể bắt đầu chat!`);
+        };
+        els.modelList.appendChild(div);
+      }
+    }
+
+    function appendMsg(role, text, imgDataUrl) {
+      const div = document.createElement('div');
+      div.className = `msg ${role}`;
+      if (imgDataUrl) {
+        const img = document.createElement('img');
+        img.src = imgDataUrl;
+        div.appendChild(img);
+      }
+      div.appendChild(document.createTextNode(text));
+      els.chatMessages.appendChild(div);
+      els.chatMessages.scrollTop = els.chatMessages.scrollHeight;
+      return div;
+    }
+
+    els.checkBtn.onclick = async () => {
+      const key = els.apiKey.value.trim();
+      if (!key) return alert('Vui lòng nhập Gemini API Key!');
+      els.checkBtn.disabled = true;
+      els.checkBtn.textContent = 'Đang quét...';
+      statusMap = {};
+      allModels = [];
+      try {
+        let pageToken = '';
+        do {
+          const url = `${BASE}/models?key=${encodeURIComponent(key)}&pageSize=100${pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ''}`;
+          const res = await fetch(url);
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error?.message || `HTTP ${res.status}`);
+          for (const m of (data.models || [])) {
+            const methods = m.supportedGenerationMethods || [];
+            allModels.push({
+              id: m.name.replace(/^models\//, ''),
+              displayName: m.displayName || '',
+              methods,
+              canChat: methods.includes('generateContent'),
+            });
+          }
+          pageToken = data.nextPageToken || '';
+        } while (pageToken);
+
+        allModels.sort((a, b) => Number(b.canChat) - Number(a.canChat) || a.id.localeCompare(b.id));
+        els.testAllBtn.disabled = allModels.filter(m => m.canChat).length === 0;
+        renderModels();
+      } catch (err) {
+        alert('Lỗi kiểm tra API key: ' + err.message);
+      } finally {
+        els.checkBtn.disabled = false;
+        els.checkBtn.textContent = '1. Quét Model';
+      }
+    };
+
+    els.testAllBtn.onclick = async () => {
+      const key = els.apiKey.value.trim();
+      const chatModels = allModels.filter(m => m.canChat);
+      els.testAllBtn.disabled = true;
+      els.testAllBtn.textContent = 'Đang test...';
+
+      let idx = 0;
+      async function worker() {
+        while (idx < chatModels.length) {
+          const m = chatModels[idx++];
+          statusMap[m.id] = { state: 'testing' };
+          renderModels();
+          const t0 = performance.now();
+          try {
+            const res = await fetch(`${BASE}/models/${encodeURIComponent(m.id)}:generateContent?key=${encodeURIComponent(key)}`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                contents: [{ role: 'user', parts: [{ text: 'Reply OK' }] }],
+                generationConfig: { maxOutputTokens: 8, temperature: 0 }
+              })
+            });
+            const data = await res.json();
+            const ms = Math.round(performance.now() - t0);
+            if (res.ok) {
+              statusMap[m.id] = { state: 'ok', ms };
+            } else {
+              statusMap[m.id] = { state: 'fail', status: res.status, error: data.error?.message || `HTTP ${res.status}` };
+            }
+          } catch (e) {
+            statusMap[m.id] = { state: 'fail', status: 0, error: e.message };
+          }
+          renderModels();
+        }
+      }
+
+      await Promise.all(Array.from({ length: 5 }, worker));
+      allModels.sort((a, b) => {
+        const sa = statusMap[a.id]?.state === 'ok' ? 0 : 1;
+        const sb = statusMap[b.id]?.state === 'ok' ? 0 : 1;
+        return sa - sb || a.id.localeCompare(b.id);
+      });
+      renderModels();
+      els.testAllBtn.disabled = false;
+      els.testAllBtn.textContent = '2. Test thực tế';
+    };
+
+    els.searchModel.oninput = renderModels;
+    els.onlyOk.onchange = renderModels;
+
+    els.clearChatBtn.onclick = () => {
+      chatHistory = [];
+      els.chatMessages.innerHTML = '';
+    };
+
+    els.attachBtn.onclick = () => els.fileInput.click();
+    els.fileInput.onchange = () => {
+      const file = els.fileInput.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const dataUrl = reader.result;
+        const base64 = dataUrl.split(',')[1];
+        attachedImage = { mimeType: file.type, base64, dataUrl, name: file.name };
+        els.imgThumb.src = dataUrl;
+        els.imgName.textContent = file.name;
+        els.imgPreview.style.display = 'flex';
+      };
+      reader.readAsDataURL(file);
+    };
+    els.removeImgBtn.onclick = () => {
+      attachedImage = null;
+      els.fileInput.value = '';
+      els.imgPreview.style.display = 'none';
+    };
+
+    async function sendMessage() {
+      const key = els.apiKey.value.trim();
+      const text = els.promptInput.value.trim();
+      if (!key || !activeModel || (!text && !attachedImage)) return;
+
+      const parts = [];
+      if (attachedImage) {
+        parts.push({ inlineData: { mimeType: attachedImage.mimeType, data: attachedImage.base64 } });
+      }
+      if (text) parts.push({ text });
+
+      appendMsg('user', text || '(Ảnh)', attachedImage?.dataUrl);
+      const userTurn = { role: 'user', parts };
+      chatHistory.push(userTurn);
+
+      els.promptInput.value = '';
+      attachedImage = null;
+      els.fileInput.value = '';
+      els.imgPreview.style.display = 'none';
+
+      els.sendBtn.disabled = true;
+      const loadingDiv = appendMsg('model', 'Đang trả lời...');
+
+      try {
+        const body = {
+          contents: chatHistory,
+          generationConfig: { temperature: parseFloat(els.tempInput.value) || 0.7 }
+        };
+        const sys = els.systemPrompt.value.trim();
+        if (sys) body.systemInstruction = { parts: [{ text: sys }] };
+
+        const res = await fetch(`${BASE}/models/${encodeURIComponent(activeModel)}:generateContent?key=${encodeURIComponent(key)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body)
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error?.message || `HTTP ${res.status}`);
+
+        const reply = data.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('') || '(Không có nội dung)';
+        chatHistory.push({ role: 'model', parts: [{ text: reply }] });
+        loadingDiv.textContent = reply;
+      } catch (err) {
+        chatHistory.pop();
+        loadingDiv.className = 'msg error';
+        loadingDiv.textContent = 'Lỗi: ' + err.message;
+      } finally {
+        els.sendBtn.disabled = false;
+      }
+    }
+
+    els.sendBtn.onclick = sendMessage;
+    els.promptInput.onkeydown = (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        sendMessage();
+      }
+    };
+  </script>
+</body>
+</html>

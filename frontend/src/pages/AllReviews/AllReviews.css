@@ -1,0 +1,143 @@
+.all-reviews-page {
+  min-height: 100vh;
+  background-color: #FAF9F6;
+  font-family: "Plus Jakarta Sans", sans-serif;
+}
+
+.reviews-hero {
+  padding: 64px 0 48px;
+  background: #F4F3F1;
+  border-bottom: 1px solid #DDE4DE;
+  text-align: center;
+}
+
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #1B4332;
+  text-decoration: none;
+  font-weight: 600;
+  margin-bottom: 24px;
+  transition: color 150ms ease-out;
+}
+
+.back-link:hover {
+  color: #116C4A;
+}
+
+.reviews-hero__title {
+  font-family: "Playfair", serif;
+  font-size: clamp(32px, 5vw, 52px);
+  font-weight: 600;
+  color: #1B4332;
+  margin-bottom: 16px;
+  letter-spacing: -0.5px;
+}
+
+.reviews-hero__subtitle {
+  font-size: 1.05rem;
+  color: #4B5563;
+  max-width: 600px;
+  margin: 0 auto;
+}
+
+.reviews-content {
+  padding: 48px 0 96px;
+}
+
+.reviews-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: 24px;
+}
+
+.review-card {
+  background: #FFFFFF;
+  padding: 28px;
+  border-radius: 16px;
+  box-shadow: 0 2px 10px rgba(27, 67, 50, 0.04);
+  border: 1px solid #DDE4DE;
+  display: flex;
+  flex-direction: column;
+}
+
+.review-card__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+}
+
+.review-card__stars {
+  display: flex;
+  gap: 4px;
+}
+
+.review-card__star {
+  color: #fbbf24;
+  fill: #fbbf24;
+}
+
+.review-card__date {
+  font-size: 0.85rem;
+  color: #94a3b8;
+}
+
+.review-card__text {
+  font-size: 1rem;
+  line-height: 1.7;
+  color: #1F2937;
+  font-style: italic;
+  margin-bottom: 24px;
+  flex-grow: 1;
+}
+
+.review-card__author {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  border-top: 1px solid #DDE4DE;
+  padding-top: 18px;
+}
+
+.review-card__avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.review-card__name {
+  font-weight: 700;
+  color: #1e293b;
+  font-size: 0.95rem;
+}
+
+.review-card__role {
+  font-size: 0.8rem;
+  color: #64748b;
+}
+
+.reviews-loading, .no-reviews {
+  text-align: center;
+  padding: 100px 0;
+  font-size: 1.2rem;
+  color: #64748b;
+  font-style: italic;
+}
+
+@media (max-width: 768px) {
+  .reviews-grid {
+    grid-template-columns: 1fr;
+  }
+  
+  .reviews-hero {
+    padding: 60px 20px 40px;
+  }
+}

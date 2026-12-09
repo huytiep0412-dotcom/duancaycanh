@@ -1,0 +1,660 @@
+<!DOCTYPE html><html lang="vi"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Monstera Deliciosa — Aether Plant Shop</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'deep-forest-green': '#1B4332',
+        'sage-leaf': '#40916C',
+        'warm-cream': '#FAF9F6',
+        'terracotta': '#C86D51',
+        'charcoal': '#1F2937',
+        'primary': '#1B4332',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#C1ECD4',
+        'on-primary-container': '#0E3727',
+        'secondary': '#116C4A',
+        'on-secondary': '#FFFFFF',
+        'secondary-container': '#EBF3EC',
+        'on-secondary-container': '#1B4332',
+        'tertiary': '#97472E',
+        'on-tertiary': '#FFFFFF',
+        'tertiary-container': '#FFEDE8',
+        'on-tertiary-container': '#5B1A05',
+        'gold': '#92400E',
+        'on-gold': '#FFFFFF',
+        'gold-container': '#FEF3C7',
+        'on-gold-container': '#78350F',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFDAD6',
+        'on-error-container': '#93000A',
+        'background': '#FAF9F6',
+        'on-background': '#1F2937',
+        'surface': '#FAF9F6',
+        'surface-container-lowest': '#FFFFFF',
+        'surface-container-low': '#F4F3F1',
+        'surface-container': '#EFEEEB',
+        'surface-container-high': '#E9E8E5',
+        'surface-container-highest': '#E3E2E0',
+        'on-surface': '#1F2937',
+        'on-surface-variant': '#4B5563',
+        'outline': '#717973',
+        'outline-variant': '#DDE4DE',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '64px',
+        'page-margin': '32px',
+      },
+      fontFamily: {
+        'display': ['"Playfair"', 'sans-serif'],
+        'headline': ['"Playfair"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'label': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'mono': ['"Red Hat Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['52px', { lineHeight: '60px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '0px', fontWeight: '600' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '250ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair:ital,opsz,wght@0,5..1200,500..700;1,5..1200,500..700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;family=Red+Hat+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased selection:bg-primary-container selection:text-on-primary-container">
+  <div class="min-h-[1024px] flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Top Header (Shell Parity with AetherPlantShop.html) -->
+    <header class="sticky top-0 z-40 bg-surface border-b border-outline-variant">
+      <div class="max-w-7xl mx-auto px-gutter-md lg:px-page-margin h-20 flex items-center justify-between gap-4">
+        <a href="../storefront/AetherPlantShop.html" class="flex items-center gap-2.5 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-DEFAULT">
+          <span class="w-9 h-9 rounded-full bg-primary text-on-primary flex items-center justify-center">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">eco</span>
+          </span>
+          <span data-design-text-token="title-lg" class="font-headline text-title-lg text-primary tracking-tight">Aether Plant Shop</span>
+        </a>
+
+        <nav aria-label="Điều hướng chính" class="hidden md:flex items-center gap-7">
+          <a href="../storefront/AetherPlantShop.html#trang-chu" data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface-variant hover:text-primary transition-colors duration-state-change">Trang chủ</a>
+          <a href="../storefront/AetherPlantShop.html#san-pham" data-design-text-token="label-lg" class="font-label text-label-lg text-primary hover:text-secondary transition-colors duration-state-change">Sản phẩm</a>
+          <a href="../storefront/AetherPlantShop.html#huong-dan" data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface-variant hover:text-primary transition-colors duration-state-change">Hướng dẫn chăm sóc</a>
+          <a href="../storefront/AetherPlantShop.html#lien-he" data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface-variant hover:text-primary transition-colors duration-state-change">Liên hệ</a>
+        </nav>
+
+        <div class="flex items-center gap-3">
+          <!-- COMPONENT: searchbar-standard -->
+          <form data-component-id="searchbar-standard" data-component-type="searchbar" data-component-variant="standard" role="search" class="hidden sm:flex items-center w-64 lg:w-72 bg-surface-container-low border border-outline-variant rounded-full px-3.5 py-2 focus-within:border-primary focus-within:bg-surface-container-lowest transition-colors duration-state-change ease-state-change">
+            <input type="search" aria-label="Tìm kiếm cây cảnh, chậu, mã SKU" placeholder="Tìm kiếm cây cảnh, chậu, mã SKU..." class="w-full bg-transparent border-0 p-0 pr-2 text-body-md text-on-surface placeholder:text-on-surface-variant focus:ring-0">
+            <button type="submit" aria-label="Tìm kiếm" class="inline-flex items-center justify-center text-on-surface-variant hover:text-primary shrink-0">
+              <span class="material-symbols-outlined text-[20px]" aria-hidden="true">search</span>
+            </button>
+          </form>
+
+          <!-- COMPONENT: button-icon (Account) -->
+          <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Tài khoản" class="inline-flex items-center justify-center w-10 h-10 rounded-full text-on-surface hover:bg-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-[22px]" aria-hidden="true">person</span>
+          </button>
+
+          <!-- Cart Button with Numeric Badge -->
+          <button id="cart-button" data-component-id="button-icon-cart" data-component-type="button" data-component-variant="icon" type="button" aria-label="Giỏ hàng, 2 sản phẩm" class="relative inline-flex items-center justify-center w-10 h-10 rounded-full text-on-surface hover:bg-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-[22px]" aria-hidden="true">shopping_bag</span>
+            <span id="cart-count-badge" data-component-id="badge-numeric" data-component-type="badge" data-component-variant="numeric" aria-hidden="true" class="absolute -top-0.5 -right-0.5 inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-tertiary text-on-tertiary tabular-nums">
+              <span id="cart-count-text" data-design-text-token="label-md" class="text-label-md font-label">2</span>
+            </span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="flex-1">
+      <div class="max-w-7xl mx-auto px-gutter-md lg:px-page-margin py-gutter-lg">
+
+        <!-- Breadcrumb -->
+        <nav aria-label="Đường dẫn" class="mb-6">
+          <ol class="flex flex-wrap items-center gap-2 text-body-md font-body text-on-surface-variant">
+            <li>
+              <a href="../storefront/AetherPlantShop.html" data-design-text-token="body-md" class="hover:text-primary transition-colors">Trang chủ</a>
+            </li>
+            <li aria-hidden="true" class="text-on-surface-variant">&gt;</li>
+            <li>
+              <a href="../storefront/AetherPlantShop.html#san-pham" data-design-text-token="body-md" class="hover:text-primary transition-colors">Cây Trong Nhà</a>
+            </li>
+            <li aria-hidden="true" class="text-on-surface-variant">&gt;</li>
+            <li aria-current="page">
+              <span data-design-text-token="label-lg" class="font-label text-label-lg text-primary">Monstera Deliciosa</span>
+            </li>
+          </ol>
+        </nav>
+
+        <!-- Product Detail Split Layout -->
+        <section aria-label="Chi tiết sản phẩm" class="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
+
+          <!-- Left Column: Image Gallery (AnhSanPham) -->
+          <div class="lg:col-span-6 flex flex-col gap-4">
+            <div class="relative aspect-square w-full rounded-xl overflow-hidden bg-surface-container-lowest border border-outline-variant">
+              <img id="main-product-image" src="https://lh3.googleusercontent.com/aida/ALJJyrCtFZUf-N0aCeifscv1edAfN1-m_tmTtgl6cNYjVVXPnNd1yTPdRGcoNqknYMz5o8Bj1NzFoSoVhNknzWYwpPmkft15OBBfRksTS-h5da5S403yftUlD0HjKSBXHG7VJ78w_cyISaFPhGAWOmO8P4rU930LZxpOymPt3wYTY0M9B6UmmRN2-J3Th3T6prsHhU9KH4GLRi0pufTy9sZ5CYQLYZgRHlFM9ttdOdilmSFWihhXSRJSCeZl" alt="Monstera Deliciosa trong chậu gốm" class="w-full h-full object-cover transition-opacity duration-state-change">
+              <!-- Corner Status Badge -->
+              <span data-component-id="badge-bestseller" data-component-type="badge" data-component-variant="status" role="status" class="absolute top-4 left-4 inline-flex items-center px-3 py-1 rounded-full bg-tertiary text-on-tertiary">
+                <span data-design-text-token="label-md" class="text-label-md font-label">Bán chạy</span>
+              </span>
+            </div>
+
+            <!-- 4 Thumbnail Previews -->
+            <div class="grid grid-cols-4 gap-3" role="group" aria-label="Thư viện ảnh sản phẩm">
+              <button type="button" data-image="../../images/prod_monstera.jpg" data-alt="Monstera Deliciosa trong chậu gốm — góc chính" aria-label="Xem ảnh 1" aria-pressed="true" class="gallery-thumb aspect-square rounded-md overflow-hidden border-2 border-primary bg-surface-container-lowest focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                <img src="https://lh3.googleusercontent.com/aida/ALJJyrCtFZUf-N0aCeifscv1edAfN1-m_tmTtgl6cNYjVVXPnNd1yTPdRGcoNqknYMz5o8Bj1NzFoSoVhNknzWYwpPmkft15OBBfRksTS-h5da5S403yftUlD0HjKSBXHG7VJ78w_cyISaFPhGAWOmO8P4rU930LZxpOymPt3wYTY0M9B6UmmRN2-J3Th3T6prsHhU9KH4GLRi0pufTy9sZ5CYQLYZgRHlFM9ttdOdilmSFWihhXSRJSCeZl" alt="Góc chính Monstera Deliciosa" class="w-full h-full object-cover">
+              </button>
+
+              <button type="button" data-image="../../images/hero_monstera.jpg" data-alt="Monstera Deliciosa đặt trong không gian phòng khách" aria-label="Xem ảnh 2" aria-pressed="false" class="gallery-thumb aspect-square rounded-md overflow-hidden border border-outline-variant hover:border-primary bg-surface-container-lowest focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors">
+                <img src="https://lh3.googleusercontent.com/aida/ALJJyrAFRMBcwEu87w8dZcSSmv2CcilnDLptB0kLkZakzxa5Dn1jDt_JgzQMwoHdm6tURb0E5jrzQeShrnUDmqNTH5F82PGtbr7slHN-Rwg1qHkrfXhV5QlExm7kNJQ85uqZGl3jTqovFd5q4XxKqeGy6OE_8oSOrl1wOX3REynZyz0Ahl8QDV7BnJkSHqM3Oe1QCdcCeQEU-_AkrBCg9-vEaHRRnNG1Qc6V9hNK3SmF9mABKN3gspfEl8e5" alt="Monstera Deliciosa trong phòng khách" class="w-full h-full object-cover">
+              </button>
+
+              <button type="button" data-image="../../images/monstera_leaf_detail.jpg" data-alt="Cận cảnh lá xẻ Monstera Deliciosa" aria-label="Xem ảnh 3" aria-pressed="false" class="gallery-thumb aspect-square rounded-md overflow-hidden border border-outline-variant hover:border-primary bg-surface-container-lowest focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors">
+                <img src="https://lh3.googleusercontent.com/aida/ALJJyrDVwPX9mjyess0qrGQMw-CkPTDMhC4tNJqr3mFO-IiwCFOwrphy2ST5dJedatEK1NC6nrUbFsJRYFFZr4uFnDKTNK878aNJgKt3M49zZUyA-1ESmyiON5cNYVIjnu5JCPQModCtWvtTwxLRuWqL6ALIOIxmoNopxXo3YdibfTko8ZOd6dPkbXydAkMMSWxWpS00lgk6TWxdALt0XImXIiDOXqf026omZEajNvhG6bEBnitlelNuKQk-9cZTSMgJfA" alt="Cận cảnh lá Monstera Deliciosa" class="w-full h-full object-cover">
+              </button>
+
+              <button type="button" data-image="../../images/monstera_ceramic_pot.jpg" data-alt="Chi tiết chậu gốm thủ công" aria-label="Xem ảnh 4" aria-pressed="false" class="gallery-thumb aspect-square rounded-md overflow-hidden border border-outline-variant hover:border-primary bg-surface-container-lowest focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors">
+                <img src="https://lh3.googleusercontent.com/aida/ALJJyrBD8RoydnEQUo-oJGlwkx9dcL3OxS2dRQ16pFlU47fRydYKPAHrwLsXAIq6yNH-bd3npUqB5gZi2c3EEmQ1yuwmu-DUhXbWC11okK9x-MOACnqSCjEbY4MQKrFrDR4kSrmQ2ZZntld3kCXYerWrwd143GrM0IqfB3ZawYbXQvsj2DQ9XdxVD928_MMdCdilNfS_Hg9eu8h5TdhdDn730Lu6mTIlgBuH8Sjaoq27YuyErwFHyIbBAKpCn1WJcB5s6g" alt="Chậu gốm thủ công" class="w-full h-full object-cover">
+              </button>
+            </div>
+          </div>
+
+          <!-- Right Column: Product Info (SanPham) -->
+          <div class="lg:col-span-6 flex flex-col gap-6">
+            <!-- SKU & Stock Status -->
+            <div class="flex flex-wrap items-center gap-2">
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant">
+                Mã SKU: IN-001 • Tình trạng: <span class="text-secondary font-label">Đang bán (Còn 100 Chậu)</span>
+              </span>
+            </div>
+
+            <!-- Title & Price -->
+            <div class="flex flex-col gap-3 pb-5 border-b border-outline-variant">
+              <h1 data-design-text-token="display-lg" class="font-display text-display-lg-mobile lg:text-display-lg text-primary text-balance">
+                Monstera Deliciosa
+              </h1>
+              <div class="flex items-baseline gap-1.5 tabular-nums">
+                <span data-design-text-token="headline-lg" class="font-title text-headline-lg-mobile lg:text-headline-lg text-primary">450.000₫</span>
+                <span data-design-text-token="body-lg" class="font-body text-body-lg text-on-surface-variant">/ Chậu</span>
+              </div>
+            </div>
+
+            <!-- Pot Material Selector (chat_lieu_chau) -->
+            <div class="flex flex-col gap-3">
+              <div class="flex items-center justify-between">
+                <span data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface">Chất liệu chậu: <strong id="selected-pot-label" class="text-primary">Chậu gốm</strong></span>
+              </div>
+              <div id="pot-material-group" role="group" aria-label="Chọn chất liệu chậu" class="flex flex-wrap items-center gap-2.5">
+                <button type="button" data-pot="Chậu gốm" data-component-id="chip-filter-active" data-component-type="chip" data-component-variant="filter" aria-pressed="true" class="pot-chip inline-flex items-center px-4 py-2 rounded-full bg-primary text-on-primary transition-colors duration-state-change ease-state-change">
+                  <span data-design-text-token="label-lg" class="font-label text-label-lg">Chậu gốm</span>
+                </button>
+                <button type="button" data-pot="Chậu sứ trắng" data-component-id="chip-filter" data-component-type="chip" data-component-variant="filter" aria-pressed="false" class="pot-chip inline-flex items-center px-4 py-2 rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface hover:bg-surface-container-low transition-colors duration-state-change ease-state-change">
+                  <span data-design-text-token="label-lg" class="font-label text-label-lg">Chậu sứ trắng</span>
+                </button>
+                <button type="button" data-pot="Chậu đá mài" data-component-id="chip-filter" data-component-type="chip" data-component-variant="filter" aria-pressed="false" class="pot-chip inline-flex items-center px-4 py-2 rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface hover:bg-surface-container-low transition-colors duration-state-change ease-state-change">
+                  <span data-design-text-token="label-lg" class="font-label text-label-lg">Chậu đá mài</span>
+                </button>
+                <button type="button" data-pot="Chậu xi măng" data-component-id="chip-filter" data-component-type="chip" data-component-variant="filter" aria-pressed="false" class="pot-chip inline-flex items-center px-4 py-2 rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface hover:bg-surface-container-low transition-colors duration-state-change ease-state-change">
+                  <span data-design-text-token="label-lg" class="font-label text-label-lg">Chậu xi măng</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Quantity Stepper & Action Buttons -->
+            <div class="flex flex-col gap-3 pt-1">
+              <span data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface">Số lượng</span>
+              <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+                <!-- Stepper -->
+                <div class="inline-flex items-center justify-between border border-outline-variant bg-surface-container-lowest rounded-full px-2 py-1.5 sm:w-36 shrink-0">
+                  <button id="qty-minus" type="button" aria-label="Giảm số lượng" class="w-9 h-9 rounded-full inline-flex items-center justify-center text-on-surface hover:bg-surface-container-low transition-colors">
+                    <span class="material-symbols-outlined text-[18px]" aria-hidden="true">remove</span>
+                  </button>
+                  <span id="qty-value" data-design-text-token="title-md" class="font-title text-title-md text-on-surface tabular-nums px-2">1</span>
+                  <button id="qty-plus" type="button" aria-label="Tăng số lượng" class="w-9 h-9 rounded-full inline-flex items-center justify-center text-on-surface hover:bg-surface-container-low transition-colors">
+                    <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
+                  </button>
+                </div>
+
+                <!-- Add to Cart (Outline) -->
+                <button id="detail-add-cart" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="flex-1 inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-full border border-primary bg-surface-container-lowest text-primary hover:bg-secondary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-state-change ease-state-change">
+                  <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add_shopping_cart</span>
+                  <span data-design-text-token="label-lg" class="text-label-lg font-label">Thêm vào giỏ hàng</span>
+                </button>
+
+                <!-- Buy Now (Solid Forest Green) -->
+                <button id="detail-buy-now" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="flex-1 inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-full bg-primary text-on-primary hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-state-change ease-state-change">
+                  <span data-design-text-token="label-lg" class="text-label-lg font-label">Mua ngay</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Accordion / Tabbed Details -->
+            <div class="mt-2 border-t border-outline-variant divide-y divide-outline-variant">
+              <!-- Section 1: Mô tả sản phẩm -->
+              <details open class="group py-4">
+                <summary class="flex items-center justify-between cursor-pointer list-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-DEFAULT">
+                  <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Mô tả sản phẩm</span>
+                  <span class="material-symbols-outlined text-on-surface-variant transition-transform duration-state-change group-open:rotate-180" aria-hidden="true">expand_more</span>
+                </summary>
+                <div class="pt-3 flex flex-col gap-2">
+                  <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant text-pretty">
+                    Lá xẻ quý phái, phong cách Urban Jungle.
+                  </p>
+                  <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant text-pretty">
+                    Cây cao 55–70cm tính từ đáy chậu, tán lá xanh mướt đã thuần khí hậu nhiệt đới, phù hợp bài trí phòng khách, studio hoặc góc làm việc nhiều ánh sáng tán xạ.
+                  </p>
+                </div>
+              </details>
+
+              <!-- Section 2: Hướng dẫn chăm sóc -->
+              <details open class="group py-4">
+                <summary class="flex items-center justify-between cursor-pointer list-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-DEFAULT">
+                  <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Hướng dẫn chăm sóc</span>
+                  <span class="material-symbols-outlined text-on-surface-variant transition-transform duration-state-change group-open:rotate-180" aria-hidden="true">expand_more</span>
+                </summary>
+                <div class="pt-3 flex flex-col gap-3">
+                  <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant text-pretty">
+                    Tưới khi đất khô, ưa bóng râm.
+                  </p>
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div class="flex items-center gap-3 p-3 rounded-md bg-surface-container-low border border-outline-variant">
+                      <span class="w-9 h-9 rounded-full bg-secondary-container text-on-secondary-container flex items-center justify-center shrink-0">
+                        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">water_drop</span>
+                      </span>
+                      <div class="flex flex-col">
+                        <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Tưới nước</span>
+                        <span data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant">1–2 lần/tuần khi mặt đất khô</span>
+                      </div>
+                    </div>
+                    <div class="flex items-center gap-3 p-3 rounded-md bg-surface-container-low border border-outline-variant">
+                      <span class="w-9 h-9 rounded-full bg-tertiary-container text-on-tertiary-container flex items-center justify-center shrink-0">
+                        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">wb_sunny</span>
+                      </span>
+                      <div class="flex flex-col">
+                        <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Ánh sáng</span>
+                        <span data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant">Ưa bóng râm, tránh nắng gắt</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </details>
+            </div>
+          </div>
+        </section>
+
+        <!-- Bottom Section: Sản phẩm cùng danh mục (4-card carousel) -->
+        <section aria-labelledby="heading-related" class="mt-16 pt-12 border-t border-outline-variant">
+          <div class="flex items-center justify-between gap-4 mb-6">
+            <div>
+              <h2 id="heading-related" data-design-text-token="headline-lg" class="font-headline text-headline-lg-mobile lg:text-headline-lg text-on-surface">
+                Sản phẩm cùng danh mục
+              </h2>
+              <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant mt-1">
+                Những mẫu cây trong nhà dễ chăm sóc và hài hòa với không gian của bạn.
+              </p>
+            </div>
+
+            <div class="flex items-center gap-2 shrink-0">
+              <button type="button" aria-label="Sản phẩm trước" class="w-10 h-10 rounded-full border border-outline-variant bg-surface-container-lowest text-on-surface hover:border-primary hover:bg-surface-container-low inline-flex items-center justify-center transition-colors">
+                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">chevron_left</span>
+              </button>
+              <button type="button" aria-label="Sản phẩm tiếp theo" class="w-10 h-10 rounded-full border border-outline-variant bg-surface-container-lowest text-on-surface hover:border-primary hover:bg-surface-container-low inline-flex items-center justify-center transition-colors">
+                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">chevron_right</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 items-stretch">
+            <!-- Card 1: Kim Tiền Lộc -->
+            <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="group bg-surface-container-lowest border border-outline-variant rounded-lg overflow-hidden flex flex-col h-full transition-shadow duration-surface-enter hover:shadow-md">
+              <div class="relative aspect-square bg-surface-container-low overflow-hidden">
+                <img src="https://lh3.googleusercontent.com/aida/ALJJyrDzYzvYkviOVOqbpHcLZomvBvijfhcBAxd_pWu93AuO94uQ9Iza_D6HUzY7S0ZSJBvhdoZy2IYp9gk-JnEUWzUqM2whIcVpa2nv5-Fev-TsAXITAc-xvz8kGOOpjvphR77EM4ZS4l5rnY-JYMhd-pRH8WcoW1hq4U1D0hV5sRvEcsyZ0AuglVw4BCcEfDUvopwZFyDX2NJPu_hAUExkh34oBnTV7dzEwjKw59-yriwTtj_R0Q9sg2T7" alt="Kim Tiền Lộc trong chậu sứ" class="w-full h-full object-cover transition-transform duration-surface-enter group-hover:scale-105">
+                <span data-component-id="badge-popular" data-component-type="badge" data-component-variant="warning" role="status" class="absolute top-3 left-3 inline-flex items-center px-2.5 py-1 rounded-full bg-gold text-on-gold">
+                  <span data-design-text-token="label-md" class="text-label-md font-label">Phổ biến</span>
+                </span>
+              </div>
+              <div class="p-4 flex flex-col flex-1 gap-3">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span data-design-text-token="label-md" class="text-label-md font-label text-secondary">Cây Trong Nhà</span>
+                  <span data-design-text-token="label-md" class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-surface-container text-on-surface-variant text-label-md font-label">Chậu sứ</span>
+                </div>
+                <header class="flex flex-col gap-1">
+                  <h3 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Kim Tiền Lộc</h3>
+                  <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant line-clamp-1">Tán lá xanh bóng khỏe, biểu tượng tài lộc và dễ chăm sóc.</p>
+                </header>
+                <div class="mt-auto pt-2 flex flex-col gap-3">
+                  <div class="flex items-baseline gap-1 tabular-nums">
+                    <span data-design-text-token="title-lg" class="font-title text-title-lg text-primary">220.000₫</span>
+                    <span data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant">/ Chậu</span>
+                  </div>
+                  <footer>
+                    <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" data-product-name="Kim Tiền Lộc" class="related-add-btn w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-DEFAULT bg-primary text-on-primary hover:bg-secondary transition-colors duration-state-change ease-state-change">
+                      <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add_shopping_cart</span>
+                      <span data-design-text-token="label-lg" class="text-label-lg font-label">Thêm vào giỏ</span>
+                    </button>
+                  </footer>
+                </div>
+              </div>
+            </article>
+
+            <!-- Card 2: Lưỡi Hổ Thái -->
+            <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="group bg-surface-container-lowest border border-outline-variant rounded-lg overflow-hidden flex flex-col h-full transition-shadow duration-surface-enter hover:shadow-md">
+              <div class="relative aspect-square bg-surface-container-low overflow-hidden">
+                <img src="https://lh3.googleusercontent.com/aida/ALJJyrAo_NxPGqIN5auj6-IkdxN1v9nMCRcGW5draLYqfiIBcZb7iJpiHgfFCv4T0h90e6wy5vB5Bt5sHUEqPp4-z23yiiR52fSiFfc3wXWksr7EtVnzCaDKYFx40T2zl4Nt7ZDm3YlRMWgQVwhVJOBi0OQQPk5gmGYHkUTEn0Lym_b94IwkTg4pe-khbg5rqp6GSzLGtS93erRD1upEo8GHoq914-NSd6_Hd19N9Zy7O39DkVAJKm1Hpw" alt="Lưỡi Hổ Thái trong chậu đá mài" class="w-full h-full object-cover transition-transform duration-surface-enter group-hover:scale-105">
+                <span data-component-id="badge-new" data-component-type="badge" data-component-variant="success" role="status" class="absolute top-3 left-3 inline-flex items-center px-2.5 py-1 rounded-full bg-secondary text-on-secondary">
+                  <span data-design-text-token="label-md" class="text-label-md font-label">Mới</span>
+                </span>
+              </div>
+              <div class="p-4 flex flex-col flex-1 gap-3">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span data-design-text-token="label-md" class="text-label-md font-label text-secondary">Cây Trong Nhà</span>
+                  <span data-design-text-token="label-md" class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-surface-container text-on-surface-variant text-label-md font-label">Chậu đá mài</span>
+                </div>
+                <header class="flex flex-col gap-1">
+                  <h3 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Lưỡi Hổ Thái</h3>
+                  <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant line-clamp-1">Nhả oxy vào ban đêm, lý tưởng đặt bàn làm việc hoặc phòng ngủ.</p>
+                </header>
+                <div class="mt-auto pt-2 flex flex-col gap-3">
+                  <div class="flex items-baseline gap-1 tabular-nums">
+                    <span data-design-text-token="title-lg" class="font-title text-title-lg text-primary">180.000₫</span>
+                    <span data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant">/ Chậu</span>
+                  </div>
+                  <footer>
+                    <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" data-product-name="Lưỡi Hổ Thái" class="related-add-btn w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-DEFAULT bg-primary text-on-primary hover:bg-secondary transition-colors duration-state-change ease-state-change">
+                      <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add_shopping_cart</span>
+                      <span data-design-text-token="label-lg" class="text-label-lg font-label">Thêm vào giỏ</span>
+                    </button>
+                  </footer>
+                </div>
+              </div>
+            </article>
+
+            <!-- Card 3: Bàng Singapore -->
+            <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="group bg-surface-container-lowest border border-outline-variant rounded-lg overflow-hidden flex flex-col h-full transition-shadow duration-surface-enter hover:shadow-md">
+              <div class="relative aspect-square bg-surface-container-low overflow-hidden">
+                <img src="https://lh3.googleusercontent.com/aida/ALJJyrDoK4HRMrf6EspfQkTXvSUZThocho7D8ncrOICWYqY8InlMbN9YEpOcsNmMpIMseoAe8CnSyt-d3FbM7hiCZCEiDy8L8AMfXOvYD6ho46FCRBYDEu2vrGLkRrBdVxNnOo_smLMd8bYYG5VQ3khRd-3k5lj7A08u8sW5WmQqTbpmDlc4HDAavSEn51WD8KS5Sp3M421WFruBooVc7YoqymZNEgsRNMn-_KQ4mDha1rr4WOeuO7eNZE_3wGq3r-E3" alt="Bàng Singapore trong chậu xi măng" class="w-full h-full object-cover transition-transform duration-surface-enter group-hover:scale-105">
+                <span data-component-id="badge-bestseller" data-component-type="badge" data-component-variant="status" role="status" class="absolute top-3 left-3 inline-flex items-center px-2.5 py-1 rounded-full bg-tertiary text-on-tertiary">
+                  <span data-design-text-token="label-md" class="text-label-md font-label">Bán chạy</span>
+                </span>
+              </div>
+              <div class="p-4 flex flex-col flex-1 gap-3">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span data-design-text-token="label-md" class="text-label-md font-label text-secondary">Cây Trong Nhà</span>
+                  <span data-design-text-token="label-md" class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-surface-container text-on-surface-variant text-label-md font-label">Chậu xi măng</span>
+                </div>
+                <header class="flex flex-col gap-1">
+                  <h3 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Bàng Singapore</h3>
+                  <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant line-clamp-1">Dáng thẳng thanh lịch, lá bản rộng tạo điểm nhấn kiến trúc.</p>
+                </header>
+                <div class="mt-auto pt-2 flex flex-col gap-3">
+                  <div class="flex items-baseline gap-1 tabular-nums">
+                    <span data-design-text-token="title-lg" class="font-title text-title-lg text-primary">350.000₫</span>
+                    <span data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant">/ Chậu</span>
+                  </div>
+                  <footer>
+                    <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" data-product-name="Bàng Singapore" class="related-add-btn w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-DEFAULT bg-primary text-on-primary hover:bg-secondary transition-colors duration-state-change ease-state-change">
+                      <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add_shopping_cart</span>
+                      <span data-design-text-token="label-lg" class="text-label-lg font-label">Thêm vào giỏ</span>
+                    </button>
+                  </footer>
+                </div>
+              </div>
+            </article>
+
+            <!-- Card 4: Sen Đá Nâu (Chocolate) -->
+            <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="group bg-surface-container-lowest border border-outline-variant rounded-lg overflow-hidden flex flex-col h-full transition-shadow duration-surface-enter hover:shadow-md">
+              <div class="relative aspect-square bg-surface-container-low overflow-hidden">
+                <img src="https://lh3.googleusercontent.com/aida/ALJJyrCdRV4jqw0mfZ5LSbSW_EAnrjxEtoJXJvNTqcq-Dcf5-Kc4yEOBvJwgN56ilBInOlmKNLDEp6-Lw75PHCQV5bJcjTTV1CcD8ngKbRTdmBsoxUmB0pl1emOe56O6M6XegKTp8PYrOsqojoPQGC356F4bzbAr2AYQ9T1DSpk6gvKTFvnD5qKFbDGNcvD3j6vST5Nqbd1CCYPxFXhoeEeAELDmVeRKIk2VBjiJRjlQLW4QkFKTwQVMfwgvPMM" alt="Sen Đá Nâu Chocolate trong chậu đất nung" class="w-full h-full object-cover transition-transform duration-surface-enter group-hover:scale-105">
+                <span data-component-id="badge-bestseller" data-component-type="badge" data-component-variant="status" role="status" class="absolute top-3 left-3 inline-flex items-center px-2.5 py-1 rounded-full bg-tertiary text-on-tertiary">
+                  <span data-design-text-token="label-md" class="text-label-md font-label">Bán chạy</span>
+                </span>
+              </div>
+              <div class="p-4 flex flex-col flex-1 gap-3">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span data-design-text-token="label-md" class="text-label-md font-label text-secondary">Sen Đá &amp; Xương Rồng</span>
+                  <span data-design-text-token="label-md" class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-surface-container text-on-surface-variant text-label-md font-label">Chậu đất nung</span>
+                </div>
+                <header class="flex flex-col gap-1">
+                  <h3 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Sen Đá Nâu (Chocolate)</h3>
+                  <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant line-clamp-1">Cánh lá xếp hoa thị sắc nâu trầm, phối chậu đất nung thoáng khí.</p>
+                </header>
+                <div class="mt-auto pt-2 flex flex-col gap-3">
+                  <div class="flex items-baseline gap-1 tabular-nums">
+                    <span data-design-text-token="title-lg" class="font-title text-title-lg text-primary">45.000₫</span>
+                    <span data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant">/ Chậu</span>
+                  </div>
+                  <footer>
+                    <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" data-product-name="Sen Đá Nâu (Chocolate)" class="related-add-btn w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-DEFAULT bg-primary text-on-primary hover:bg-secondary transition-colors duration-state-change ease-state-change">
+                      <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add_shopping_cart</span>
+                      <span data-design-text-token="label-lg" class="text-label-lg font-label">Thêm vào giỏ</span>
+                    </button>
+                  </footer>
+                </div>
+              </div>
+            </article>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- Dark-Green Footer (Shell Parity with AetherPlantShop.html) -->
+    <footer id="lien-he" class="bg-primary text-on-primary mt-12">
+      <div class="max-w-7xl mx-auto px-gutter-md lg:px-page-margin py-14 grid grid-cols-1 md:grid-cols-12 gap-10">
+        <div class="md:col-span-5 flex flex-col gap-4">
+          <div class="flex items-center gap-2.5">
+            <span class="w-8 h-8 rounded-full bg-primary-container text-on-primary-container flex items-center justify-center">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">eco</span>
+            </span>
+            <span data-design-text-token="title-lg" class="font-headline text-title-lg text-on-primary">Aether Plant Shop</span>
+          </div>
+          <p data-design-text-token="body-md" class="font-body text-body-md text-primary-container max-w-sm text-pretty">
+            Không gian tuyển chọn cây cảnh nội thất, bonsai nghệ thuật và chậu gốm thủ công tại TP. Hồ Chí Minh.
+          </p>
+          <div class="flex flex-col gap-1.5 text-body-md font-body text-primary-container pt-1">
+            <span data-design-text-token="body-md">Showroom: 142 Thảo Điền, TP. Thủ Đức, TP.HCM</span>
+            <span data-design-text-token="body-md">Hotline: 0909 450 280 · Mở cửa: 08:30 – 20:30</span>
+          </div>
+        </div>
+
+        <div class="md:col-span-3 flex flex-col gap-3">
+          <h3 data-design-text-token="label-lg" class="font-label text-label-lg text-on-primary">Danh Mục</h3>
+          <ul class="flex flex-col gap-2 text-body-md font-body text-primary-container">
+            <li><a href="../storefront/AetherPlantShop.html#san-pham" class="hover:text-on-primary transition-colors">Cây Trong Nhà</a></li>
+            <li><a href="../storefront/AetherPlantShop.html#san-pham" class="hover:text-on-primary transition-colors">Cây Ngoài Trời</a></li>
+            <li><a href="../storefront/AetherPlantShop.html#san-pham" class="hover:text-on-primary transition-colors">Sen Đá &amp; Xương Rồng</a></li>
+            <li><a href="../storefront/AetherPlantShop.html#san-pham" class="hover:text-on-primary transition-colors">Chậu &amp; Bình Hoa</a></li>
+          </ul>
+        </div>
+
+        <div class="md:col-span-4 flex flex-col gap-3">
+          <h3 data-design-text-token="label-lg" class="font-label text-label-lg text-on-primary">Hỗ Trợ Khách Hàng</h3>
+          <ul class="flex flex-col gap-2 text-body-md font-body text-primary-container">
+            <li><a href="../storefront/AetherPlantShop.html#huong-dan" class="hover:text-on-primary transition-colors">Hướng dẫn chăm sóc cây</a></li>
+            <li><a href="../storefront/AetherPlantShop.html#huong-dan" class="hover:text-on-primary transition-colors">Chính sách đóng gói &amp; giao hàng</a></li>
+            <li><a href="../storefront/AetherPlantShop.html#huong-dan" class="hover:text-on-primary transition-colors">Tư vấn thiết kế mảng xanh</a></li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="border-t border-secondary">
+        <div class="max-w-7xl mx-auto px-gutter-md lg:px-page-margin py-5 flex flex-col sm:flex-row items-center justify-between gap-2 text-label-md font-label text-primary-container">
+          <span data-design-text-token="label-md">© 2026 Aether Plant Shop. Bản quyền thuộc về Aether Botanical Studio.</span>
+          <span data-design-text-token="label-md">Chăm sóc bằng tâm huyết xanh.</span>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Toast Feedback -->
+  <div id="cart-toast" role="status" aria-live="polite" class="hidden fixed top-24 right-6 z-50 items-center gap-2.5 px-4 py-3 rounded-lg bg-primary text-on-primary shadow-lg">
+    <span class="material-symbols-outlined text-[20px] text-primary-container" aria-hidden="true">check_circle</span>
+    <span id="cart-toast-text" data-design-text-token="label-lg" class="font-label text-label-lg">Đã thêm vào giỏ hàng</span>
+  </div>
+
+  <script>
+    (function () {
+      var mainImg = document.getElementById('main-product-image');
+      var thumbs = Array.prototype.slice.call(document.querySelectorAll('.gallery-thumb'));
+      var potChips = Array.prototype.slice.call(document.querySelectorAll('.pot-chip'));
+      var selectedPotLabel = document.getElementById('selected-pot-label');
+      var qtyValueEl = document.getElementById('qty-value');
+      var qtyMinus = document.getElementById('qty-minus');
+      var qtyPlus = document.getElementById('qty-plus');
+      var addCartBtn = document.getElementById('detail-add-cart');
+      var buyNowBtn = document.getElementById('detail-buy-now');
+      var cartCountText = document.getElementById('cart-count-text');
+      var cartButton = document.getElementById('cart-button');
+      var toastEl = document.getElementById('cart-toast');
+      var toastTextEl = document.getElementById('cart-toast-text');
+
+      var qty = 1;
+      var cartCount = 2;
+      var selectedPot = 'Chậu gốm';
+      var toastTimer = null;
+
+      function showToast(msg) {
+        toastTextEl.textContent = msg;
+        toastEl.classList.remove('hidden');
+        toastEl.classList.add('flex');
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () {
+          toastEl.classList.add('hidden');
+          toastEl.classList.remove('flex');
+        }, 2500);
+      }
+
+      thumbs.forEach(function (thumb) {
+        thumb.addEventListener('click', function () {
+          var src = thumb.getAttribute('data-image');
+          var alt = thumb.getAttribute('data-alt');
+          if (src && mainImg) {
+            mainImg.src = src;
+            mainImg.alt = alt || '';
+          }
+          thumbs.forEach(function (t) {
+            var active = t === thumb;
+            t.setAttribute('aria-pressed', active ? 'true' : 'false');
+            if (active) {
+              t.classList.add('border-2', 'border-primary');
+              t.classList.remove('border', 'border-outline-variant');
+            } else {
+              t.classList.remove('border-2', 'border-primary');
+              t.classList.add('border', 'border-outline-variant');
+            }
+          });
+        });
+      });
+
+      potChips.forEach(function (chip) {
+        chip.addEventListener('click', function () {
+          selectedPot = chip.getAttribute('data-pot') || 'Chậu gốm';
+          if (selectedPotLabel) selectedPotLabel.textContent = selectedPot;
+          potChips.forEach(function (c) {
+            var active = c === chip;
+            c.setAttribute('aria-pressed', active ? 'true' : 'false');
+            if (active) {
+              c.classList.remove('bg-surface-container-lowest', 'border', 'border-outline-variant', 'text-on-surface', 'hover:bg-surface-container-low');
+              c.classList.add('bg-primary', 'text-on-primary');
+            } else {
+              c.classList.remove('bg-primary', 'text-on-primary');
+              c.classList.add('bg-surface-container-lowest', 'border', 'border-outline-variant', 'text-on-surface', 'hover:bg-surface-container-low');
+            }
+          });
+        });
+      });
+
+      if (qtyMinus) {
+        qtyMinus.addEventListener('click', function () {
+          if (qty > 1) {
+            qty -= 1;
+            qtyValueEl.textContent = String(qty);
+          }
+        });
+      }
+
+      if (qtyPlus) {
+        qtyPlus.addEventListener('click', function () {
+          if (qty < 100) {
+            qty += 1;
+            qtyValueEl.textContent = String(qty);
+          }
+        });
+      }
+
+      if (addCartBtn) {
+        addCartBtn.addEventListener('click', function () {
+          cartCount += qty;
+          cartCountText.textContent = String(cartCount);
+          cartButton.setAttribute('aria-label', 'Giỏ hàng, ' + cartCount + ' sản phẩm');
+          showToast('Đã thêm ' + qty + ' Monstera Deliciosa (' + selectedPot + ') vào giỏ');
+        });
+      }
+
+      if (buyNowBtn) {
+        buyNowBtn.addEventListener('click', function () {
+          showToast('Đang chuyển đến thanh toán cho ' + qty + ' Monstera Deliciosa');
+        });
+      }
+
+      document.querySelectorAll('.related-add-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var name = btn.getAttribute('data-product-name') || 'Sản phẩm';
+          cartCount += 1;
+          cartCountText.textContent = String(cartCount);
+          cartButton.setAttribute('aria-label', 'Giỏ hàng, ' + cartCount + ' sản phẩm');
+          showToast('Đã thêm "' + name + '" vào giỏ hàng');
+        });
+      });
+    })();
+  </script>
+
+
+</body></html>

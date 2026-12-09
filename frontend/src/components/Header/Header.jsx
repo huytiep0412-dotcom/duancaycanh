@@ -1,9 +1,11 @@
 import { useState, useEffect, useRef } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { AnimatePresence, motion as Motion } from 'framer-motion'
 import { useCart } from '../../context/CartContext'
 import { useAuth } from '../../context/AuthContext'
 import { API_BASE } from '../../config'
 import { formatVND, getImageUrl } from '../../utils/format'
+import { showToast } from '../Toast/Toast'
 import Icon from '../Icon/Icon'
 
 const navLinks = [
@@ -158,6 +160,20 @@ function Header({ onOpenOrders, onOpenProfile }) {
     return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [])
 
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setUserMenuOpen(false)
+        setShowNotifications(false)
+        setIsSearchFocused(false)
+        setMobileOpen(false)
+        setFeedbackModal((prev) => (prev.open ? { open: false, data: null } : prev))
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
+
   const isActive = (link) => {
     if (link.to === '/') return location.pathname === '/' && !location.hash
     if (link.to.startsWith('/#')) return location.pathname === '/' && location.hash === link.to.slice(1)
@@ -174,7 +190,12 @@ function Header({ onOpenOrders, onOpenProfile }) {
     setUserMenuOpen(false)
     setIsAdmin(false)
     logout()
-    navigate('/login')
+    showToast({
+      type: 'info',
+      title: 'Đã đăng xuất',
+      message: 'Hẹn gặp lại bạn tại Aether Plant Shop!',
+    })
+    navigate('/')
   }
 
   const handleBlogClick = (e) => {
@@ -190,13 +211,10 @@ function Header({ onOpenOrders, onOpenProfile }) {
 
   const handleSearchSubmit = (e) => {
     e.preventDefault()
-    if (searchResults.length > 0) {
-      navigate(`/products/${searchResults[0].id}`)
-      setSearchQuery('')
-      setIsSearchFocused(false)
-    } else if (searchQuery.trim()) {
+    if (searchQuery.trim()) {
       navigate('/products', { state: { searchQuery: searchQuery.trim() } })
       setIsSearchFocused(false)
+      setMobileOpen(false)
     }
   }
 
@@ -355,64 +373,72 @@ function Header({ onOpenOrders, onOpenProfile }) {
                   )}
                 </button>
 
-                {showNotifications && (
-                  <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-surface-container-lowest border border-outline-variant rounded-xl shadow-2xl z-50 overflow-hidden">
-                    <div className="px-4 py-3 border-b border-outline-variant flex items-center justify-between bg-surface-container-low">
-                      <div>
-                        <h3 className="font-title text-title-md text-on-surface">Thông báo</h3>
+                <AnimatePresence>
+                  {showNotifications && (
+                    <Motion.div
+                      initial={{ opacity: 0, y: -6, scale: 0.98 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: -6, scale: 0.98 }}
+                      transition={{ duration: 0.16, ease: 'easeOut' }}
+                      className="absolute right-0 mt-2 w-80 sm:w-96 bg-surface-container-lowest border border-outline-variant rounded-xl shadow-2xl z-50 overflow-hidden"
+                    >
+                      <div className="px-4 py-3 border-b border-outline-variant flex items-center justify-between bg-surface-container-low">
+                        <div>
+                          <h3 className="font-title text-title-md text-on-surface">Thông báo</h3>
+                          {unreadCount > 0 && (
+                            <span className="text-label-md text-secondary">{unreadCount} chưa đọc</span>
+                          )}
+                        </div>
                         {unreadCount > 0 && (
-                          <span className="text-label-md text-secondary">{unreadCount} chưa đọc</span>
+                          <button
+                            type="button"
+                            onClick={markAllAsRead}
+                            className="font-label text-label-md text-primary hover:underline"
+                          >
+                            Đọc hết
+                          </button>
                         )}
                       </div>
-                      {unreadCount > 0 && (
-                        <button
-                          type="button"
-                          onClick={markAllAsRead}
-                          className="font-label text-label-md text-primary hover:underline"
-                        >
-                          Đọc hết
-                        </button>
-                      )}
-                    </div>
-                    <div className="max-h-80 overflow-y-auto divide-y divide-outline-variant">
-                      {notifications.length > 0 ? (
-                        notifications.map((n) => (
-                          <button
-                            key={n.id}
-                            type="button"
-                            onClick={() => handleNotificationClick(n)}
-                            className={`w-full text-left flex items-start gap-3 p-3.5 hover:bg-surface-container-low transition-colors ${
-                              !n.da_doc ? 'bg-secondary-container/50' : ''
-                            }`}
-                          >
-                            <span className="w-8 h-8 rounded-full bg-primary-container text-on-primary-container flex items-center justify-center shrink-0 mt-0.5">
-                              <Icon
-                                name={n.loai === 'DonHang' ? 'local_shipping' : 'notifications_active'}
-                                className="text-[18px]"
-                              />
-                            </span>
-                            <div className="flex-1 min-w-0">
-                              <div className="font-label text-label-lg text-on-surface">{n.tieu_de}</div>
-                              <div className="font-body text-body-md text-on-surface-variant line-clamp-2">
-                                {n.noi_dung}
+                      <div className="max-h-80 overflow-y-auto divide-y divide-outline-variant">
+                        {notifications.length > 0 ? (
+                          notifications.map((n) => (
+                            <button
+                              key={n.id}
+                              type="button"
+                              onClick={() => handleNotificationClick(n)}
+                              className={`w-full text-left flex items-start gap-3 p-3.5 hover:bg-surface-container-low transition-colors ${
+                                !n.da_doc ? 'bg-secondary-container/50' : ''
+                              }`}
+                            >
+                              <span className="w-8 h-8 rounded-full bg-primary-container text-on-primary-container flex items-center justify-center shrink-0 mt-0.5">
+                                <Icon
+                                  name={n.loai === 'DonHang' ? 'local_shipping' : 'notifications_active'}
+                                  className="text-[18px]"
+                                />
+                              </span>
+                              <div className="flex-1 min-w-0">
+                                <div className="font-label text-label-lg text-on-surface">{n.tieu_de}</div>
+                                <div className="font-body text-body-md text-on-surface-variant line-clamp-2">
+                                  {n.noi_dung}
+                                </div>
+                                <div className="font-label text-label-sm text-outline mt-1">
+                                  {formatTimeAgo(n.ngay_tao)}
+                                </div>
                               </div>
-                              <div className="font-label text-label-sm text-outline mt-1">
-                                {formatTimeAgo(n.ngay_tao)}
-                              </div>
-                            </div>
-                            {!n.da_doc && (
-                              <span className="w-2 h-2 rounded-full bg-terracotta shrink-0 mt-2" />
-                            )}
-                          </button>
-                        ))
-                      ) : (
-                        <div className="py-8 text-center text-body-md text-on-surface-variant">
-                          Chưa có thông báo nào
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                )}
+                              {!n.da_doc && (
+                                <span className="w-2 h-2 rounded-full bg-terracotta shrink-0 mt-2" />
+                              )}
+                            </button>
+                          ))
+                        ) : (
+                          <div className="py-8 text-center text-body-md text-on-surface-variant">
+                            Chưa có thông báo nào
+                          </div>
+                        )}
+                      </div>
+                    </Motion.div>
+                  )}
+                </AnimatePresence>
               </div>
             )}
 
@@ -462,86 +488,94 @@ function Header({ onOpenOrders, onOpenProfile }) {
                   <Icon name="expand_more" className="text-[18px] text-on-surface-variant" />
                 </button>
 
-                {userMenuOpen && (
-                  <div className="absolute right-0 mt-2 w-64 bg-surface-container-lowest border border-outline-variant rounded-xl shadow-2xl z-50 overflow-hidden py-1.5">
-                    <div className="px-4 py-3 border-b border-outline-variant flex items-center gap-3">
-                      {currentUser?.anh_dai_dien ? (
-                        <img
-                          src={currentUser.anh_dai_dien}
-                          alt="Avatar"
-                          className="w-10 h-10 rounded-full object-cover shrink-0"
-                        />
-                      ) : (
-                        <span className="w-10 h-10 rounded-full bg-primary-container text-on-primary-container flex items-center justify-center shrink-0">
-                          <Icon name="person" className="text-[20px]" />
-                        </span>
-                      )}
-                      <div className="min-w-0">
-                        <div className="font-title text-label-lg text-on-surface truncate">
-                          {currentUser?.ho_ten || 'Admin'}
-                        </div>
-                        <div className="font-body text-label-md text-on-surface-variant truncate">
-                          {currentUser?.email || 'admin@aether.com'}
+                <AnimatePresence>
+                  {userMenuOpen && (
+                    <Motion.div
+                      initial={{ opacity: 0, y: -6, scale: 0.98 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: -6, scale: 0.98 }}
+                      transition={{ duration: 0.16, ease: 'easeOut' }}
+                      className="absolute right-0 mt-2 w-64 bg-surface-container-lowest border border-outline-variant rounded-xl shadow-2xl z-50 overflow-hidden py-1.5"
+                    >
+                      <div className="px-4 py-3 border-b border-outline-variant flex items-center gap-3">
+                        {currentUser?.anh_dai_dien ? (
+                          <img
+                            src={currentUser.anh_dai_dien}
+                            alt="Avatar"
+                            className="w-10 h-10 rounded-full object-cover shrink-0"
+                          />
+                        ) : (
+                          <span className="w-10 h-10 rounded-full bg-primary-container text-on-primary-container flex items-center justify-center shrink-0">
+                            <Icon name="person" className="text-[20px]" />
+                          </span>
+                        )}
+                        <div className="min-w-0">
+                          <div className="font-title text-label-lg text-on-surface truncate">
+                            {currentUser?.ho_ten || 'Admin'}
+                          </div>
+                          <div className="font-body text-label-md text-on-surface-variant truncate">
+                            {currentUser?.email || 'admin@aether.com'}
+                          </div>
                         </div>
                       </div>
-                    </div>
 
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setUserMenuOpen(false)
-                        if (onOpenProfile && location.pathname === '/profile') {
-                          onOpenProfile()
-                        } else {
-                          navigate('/profile')
-                        }
-                      }}
-                      className="w-full flex items-center gap-2.5 px-4 py-2.5 text-left font-body text-body-md text-on-surface hover:bg-surface-container-low transition-colors"
-                    >
-                      <Icon name="account_circle" className="text-[18px] text-secondary" />
-                      <span>Tài khoản của tôi</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setUserMenuOpen(false)
-                        if (onOpenOrders && location.pathname === '/my-orders') {
-                          onOpenOrders()
-                        } else {
-                          navigate('/my-orders')
-                        }
-                      }}
-                      className="w-full flex items-center gap-2.5 px-4 py-2.5 text-left font-body text-body-md text-on-surface hover:bg-surface-container-low transition-colors"
-                    >
-                      <Icon name="receipt_long" className="text-[18px] text-secondary" />
-                      <span>Đơn hàng của tôi</span>
-                    </button>
-
-                    {(isAdmin ||
-                      currentUser?.la_admin ||
-                      currentUser?.vai_tro === 'Admin Tổng' ||
-                      currentUser?.vai_tro === 'Admin') && (
                       <button
                         type="button"
-                        onClick={handleSwitchToAdmin}
-                        className="w-full flex items-center gap-2.5 px-4 py-2.5 text-left font-label text-body-md text-primary bg-secondary-container/60 hover:bg-secondary-container transition-colors border-y border-outline-variant"
+                        onClick={() => {
+                          setUserMenuOpen(false)
+                          if (onOpenProfile && location.pathname === '/profile') {
+                            onOpenProfile()
+                          } else {
+                            navigate('/profile')
+                          }
+                        }}
+                        className="w-full flex items-center gap-2.5 px-4 py-2.5 text-left font-body text-body-md text-on-surface hover:bg-surface-container-low transition-colors"
                       >
-                        <Icon name="admin_panel_settings" className="text-[18px]" />
-                        <span>Trang quản trị (Admin)</span>
+                        <Icon name="account_circle" className="text-[18px] text-secondary" />
+                        <span>Tài khoản của tôi</span>
                       </button>
-                    )}
 
-                    <button
-                      type="button"
-                      onClick={handleLogout}
-                      className="w-full flex items-center gap-2.5 px-4 py-2.5 text-left font-body text-body-md text-error hover:bg-error-container/40 transition-colors"
-                    >
-                      <Icon name="logout" className="text-[18px]" />
-                      <span>Đăng xuất</span>
-                    </button>
-                  </div>
-                )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setUserMenuOpen(false)
+                          if (onOpenOrders && location.pathname === '/my-orders') {
+                            onOpenOrders()
+                          } else {
+                            navigate('/my-orders')
+                          }
+                        }}
+                        className="w-full flex items-center gap-2.5 px-4 py-2.5 text-left font-body text-body-md text-on-surface hover:bg-surface-container-low transition-colors"
+                      >
+                        <Icon name="receipt_long" className="text-[18px] text-secondary" />
+                        <span>Đơn hàng của tôi</span>
+                      </button>
+
+                      {(isAdmin ||
+                        currentUser?.la_admin ||
+                        currentUser?.vai_tro === 'Admin Tổng' ||
+                        currentUser?.vai_tro === 'Admin') && (
+                        <button
+                          type="button"
+                          onClick={handleSwitchToAdmin}
+                          className="w-full flex items-center gap-2.5 px-4 py-2.5 text-left font-label text-body-md text-primary bg-secondary-container/60 hover:bg-secondary-container transition-colors border-y border-outline-variant"
+                        >
+                          <Icon name="admin_panel_settings" className="text-[18px]" />
+                          <span>Trang quản trị (Admin)</span>
+                        </button>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={handleLogout}
+                        className="w-full flex items-center gap-2.5 px-4 py-2.5 text-left font-body text-body-md text-error hover:bg-error-container/40 transition-colors"
+                      >
+                        <Icon name="logout" className="text-[18px]" />
+                        <span>Đăng xuất</span>
+                      </button>
+                    </Motion.div>
+                  )}
+                </AnimatePresence>
               </div>
             ) : (
               <div className="flex items-center gap-2">
@@ -565,42 +599,50 @@ function Header({ onOpenOrders, onOpenProfile }) {
         </div>
 
         {/* Mobile Nav Drawer */}
-        {mobileOpen && (
-          <div className="lg:hidden border-t border-outline-variant bg-surface px-gutter-md py-4 flex flex-col gap-3">
-            <form
-              onSubmit={handleSearchSubmit}
-              role="search"
-              className="sm:hidden flex items-center bg-surface-container-low border border-outline-variant rounded-full px-3.5 py-2"
+        <AnimatePresence>
+          {mobileOpen && (
+            <Motion.div
+              initial={{ opacity: 0, y: -8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.16, ease: 'easeOut' }}
+              className="lg:hidden border-t border-outline-variant bg-surface px-gutter-md py-4 flex flex-col gap-3"
             >
-              <input
-                type="search"
-                placeholder="Tìm kiếm cây cảnh..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full bg-transparent border-0 p-0 pr-2 text-body-md text-on-surface placeholder:text-on-surface-variant focus:ring-0"
-              />
-              <button type="submit" aria-label="Tìm kiếm" className="text-on-surface-variant">
-                <Icon name="search" className="text-[20px]" />
-              </button>
-            </form>
-            <nav className="flex flex-col gap-1">
-              {navLinks.map((link) => (
-                <Link
-                  key={link.label}
-                  to={link.to}
-                  onClick={link.to === '/#blog' ? handleBlogClick : () => setMobileOpen(false)}
-                  className={`px-3 py-2.5 rounded-[8px] font-label text-label-lg ${
-                    isActive(link)
-                      ? 'bg-secondary-container text-primary'
-                      : 'text-on-surface-variant hover:bg-surface-container-low'
-                  }`}
-                >
-                  {link.label}
-                </Link>
-              ))}
-            </nav>
-          </div>
-        )}
+              <form
+                onSubmit={handleSearchSubmit}
+                role="search"
+                className="sm:hidden flex items-center bg-surface-container-low border border-outline-variant rounded-full px-3.5 py-2"
+              >
+                <input
+                  type="search"
+                  placeholder="Tìm kiếm cây cảnh..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="w-full bg-transparent border-0 p-0 pr-2 text-body-md text-on-surface placeholder:text-on-surface-variant focus:ring-0"
+                />
+                <button type="submit" aria-label="Tìm kiếm" className="text-on-surface-variant">
+                  <Icon name="search" className="text-[20px]" />
+                </button>
+              </form>
+              <nav className="flex flex-col gap-1">
+                {navLinks.map((link) => (
+                  <Link
+                    key={link.label}
+                    to={link.to}
+                    onClick={link.to === '/#blog' ? handleBlogClick : () => setMobileOpen(false)}
+                    className={`px-3 py-2.5 rounded-[8px] font-label text-label-lg ${
+                      isActive(link)
+                        ? 'bg-secondary-container text-primary'
+                        : 'text-on-surface-variant hover:bg-surface-container-low'
+                    }`}
+                  >
+                    {link.label}
+                  </Link>
+                ))}
+              </nav>
+            </Motion.div>
+          )}
+        </AnimatePresence>
       </header>
 
       {/* Feedback Modal */}

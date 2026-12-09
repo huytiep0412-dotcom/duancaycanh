@@ -5,6 +5,7 @@ import {
   FiChevronLeft, FiChevronRight, FiAlertCircle
 } from 'react-icons/fi'
 import '../Admin/ProductManager.css'
+import { showConfirm } from '../../components/ConfirmModal/ConfirmModal'
 
 const API = API_ORIGIN
 
@@ -39,7 +40,13 @@ function ReviewManager() {
   }, [showToast])
 
   const handleDelete = async (id, dbId) => {
-    if (!window.confirm('Bạn có chắc muốn xóa đánh giá này?')) return
+    const ok = await showConfirm({
+      title: 'Xóa đánh giá',
+      message: 'Bạn có chắc muốn xóa đánh giá này?',
+      confirmText: 'Xóa',
+      cancelText: 'Hủy',
+    })
+    if (!ok) return
     try {
       await fetch(`${API}/api/danh-gia/${dbId}`, { method: 'DELETE' })
       setReviews(prev => prev.filter(r => r.ReviewID !== id))

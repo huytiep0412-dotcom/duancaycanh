@@ -5,6 +5,8 @@ import {
   FiPhone, FiMail, FiMapPin
 } from 'react-icons/fi'
 import '../Admin/ProductManager.css'
+import { showToast as notifyToast } from '../../components/Toast/Toast'
+import { showConfirm } from '../../components/ConfirmModal/ConfirmModal'
 
 const generateId = () => 'NCC' + String(Date.now()).slice(-4) + Math.random().toString(36).slice(-2).toUpperCase()
 
@@ -75,8 +77,14 @@ function SupplierManager() {
     setModal({ open: false, mode: 'view', item: null })
   }
 
-  const handleDelete = (id) => {
-    if (!window.confirm('Xóa nhà cung cấp này?')) return
+  const handleDelete = async (id) => {
+    const ok = await showConfirm({
+      title: 'Xóa nhà cung cấp',
+      message: 'Bạn có chắc muốn xóa nhà cung cấp này?',
+      confirmText: 'Xóa',
+      cancelText: 'Hủy',
+    })
+    if (!ok) return
     const updated = data.filter(d => d.id !== id)
     setData(updated)
     saveSuppliers(updated)
@@ -210,7 +218,7 @@ function SupplierForm({ item, onSave, onCancel, mode }) {
   const handleChange = (f, v) => setForm(prev => ({ ...prev, [f]: v }))
 
   return (
-    <form onSubmit={(e) => { e.preventDefault(); if (!form.name.trim()) { alert('Nhập tên NCC!'); return }; onSave(form) }}>
+    <form onSubmit={(e) => { e.preventDefault(); if (!form.name.trim()) { notifyToast('Vui lòng nhập tên nhà cung cấp!', 'error'); return }; onSave(form) }}>
       <div className="pm-modal__body">
         <div className="pm-form-grid">
           <div className="pm-form__group"><label className="pm-form__label">Mã NCC</label><input className="pm-form__input" value={form.id} readOnly /></div>

@@ -1,14 +1,17 @@
 import { API_ORIGIN } from '../../config'
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { FiEye, FiEyeOff, FiMail, FiLock } from 'react-icons/fi'
 import { useAuth } from '../../context/AuthContext'
+import { showToast } from '../../components/Toast/Toast'
 import './Auth.css'
 
 function Login() {
   const navigate = useNavigate()
+  const location = useLocation()
+  const from = location.state?.from || '/'
   const { login } = useAuth()
-  const [email, setEmail] = useState('')
+  const [email, setEmail] = useState(location.state?.email || '')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -22,13 +25,28 @@ function Login() {
     login({ ...data.user, token: data.token })
     if (data.user.la_admin) {
       if (data.passwordExpired) {
-        alert('Mật khẩu quản trị của bạn đã quá hạn 90 ngày. Vui lòng đổi mật khẩu mới ngay!')
+        showToast({
+          type: 'warning',
+          title: 'Mật khẩu đã hết hạn',
+          message: 'Mật khẩu quản trị của bạn đã quá hạn 90 ngày. Vui lòng đổi mật khẩu mới ngay!',
+          duration: 6000,
+        })
         navigate('/admin/config/accounts')
       } else {
+        showToast({
+          type: 'success',
+          title: 'Đăng nhập thành công',
+          message: `Chào mừng ${data.user.ho_ten || 'Admin'} quay trở lại!`,
+        })
         navigate('/admin')
       }
     } else {
-      navigate('/')
+      showToast({
+        type: 'success',
+        title: 'Đăng nhập thành công',
+        message: `Chào mừng ${data.user.ho_ten || 'bạn'} quay trở lại Aether!`,
+      })
+      navigate(from, { replace: true })
     }
   }
 
@@ -208,7 +226,10 @@ function Login() {
           {/* Switch to Register */}
           <p className="auth-page__switch">
             Chưa có tài khoản?{' '}
-            <Link to="/register" className="auth-page__switch-link">Đăng ký ngay</Link>
+            <Link to="/register" state={{ from }} className="auth-page__switch-link">Đăng ký ngay</Link>
+          </p>
+          <p className="auth-page__switch" style={{ marginTop: '10px' }}>
+            <Link to="/" className="auth-page__switch-link">← Tiếp tục xem cửa hàng</Link>
           </p>
         </div>
       </div>

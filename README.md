@@ -7,10 +7,11 @@ Hệ thống thương mại điện tử bán cây cảnh **Aether Plant Shop** 
 ## Tính năng chính
 
 ### Khách hàng
-- **Cửa hàng & Sản phẩm:** Duyệt danh mục, lọc/tìm kiếm cây cảnh, xem chi tiết sản phẩm, thư viện ảnh và đánh giá từ người mua.
-- **Giỏ hàng & Thanh toán:** Đặt hàng, áp dụng mã giảm giá (Voucher), quản lý sổ địa chỉ, thanh toán trực tuyến qua **PayOS** (webhook tự động cập nhật trạng thái) và nhận email xác nhận qua Gmail.
+- **Cửa hàng & Sản phẩm:** Khách truy cập tự do không cần đăng nhập trước — duyệt danh mục, lọc/tìm kiếm cây cảnh, xem chi tiết sản phẩm, thư viện ảnh và đánh giá từ người mua.
+- **Giỏ hàng & Thanh toán:** Thêm sản phẩm vào giỏ hàng ngay ở chế độ khách (tự động gộp giỏ khi đăng nhập và quay lại đúng bước thanh toán), áp dụng mã giảm giá (Voucher), quản lý sổ địa chỉ, thanh toán trực tuyến qua **PayOS** (webhook tự động cập nhật trạng thái) và nhận email xác nhận qua Gmail.
 - **Tài khoản & Đơn hàng:** Đăng ký, đăng nhập (JWT + bcrypt), xác thực 2 bước (2FA), đổi mật khẩu, quản lý hồ sơ cá nhân, theo dõi đơn hàng (`MyOrders`) và thông báo.
 - **Trợ lý AI & Hỗ trợ:** Chatbot tư vấn chăm sóc cây dùng **Google Gemini**, nhận diện hình ảnh/văn bản (OCR), chuyên mục bài viết/blog, đội ngũ chuyên gia và form liên hệ/phản hồi.
+- **Trải nghiệm mượt mà:** Thông báo nổi (`Toast`) kèm thanh tiến trình và hộp thoại xác nhận (`ConfirmModal`) thống nhất trên toàn ứng dụng, hiệu ứng chuyển cảnh nhẹ với Framer Motion, phím `Esc` đóng nhanh drawer/modal và trang 404 thân thiện.
 
 ### Quản trị viên (Admin)
 - Quản lý sản phẩm, hình ảnh, danh mục và tồn kho.
@@ -40,7 +41,7 @@ Hệ thống thương mại điện tử bán cây cảnh **Aether Plant Shop** 
 ## Cấu trúc thư mục
 
 ```text
-Du_an_cay_canh/
+duancaycanh/
 ├── backend/                  # API Server (Express + MySQL)
 │   ├── middleware/           # authMiddleware, wafMiddleware, securityLogger
 │   ├── routes/               # 15 nhóm API (auth, sanPham, donHang, chatbot, ocr, ...)
@@ -53,9 +54,9 @@ Du_an_cay_canh/
 ├── frontend/                 # Ứng dụng Web SPA (React + Vite)
 │   ├── public/
 │   ├── src/
-│   │   ├── components/
+│   │   ├── components/       # Header, CartDrawer, Chatbot, Toast, ConfirmModal, ...
 │   │   ├── context/
-│   │   ├── pages/            # Shop, Products, ProductDetail, Checkout, Admin, ...
+│   │   ├── pages/            # Shop, Products, ProductDetail, Checkout, Admin, NotFound, ...
 │   │   ├── config.js         # Cấu hình API_ORIGIN (local / production)
 │   │   └── App.jsx
 │   └── package.json

@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom'
+import { MotionConfig, motion as Motion } from 'framer-motion'
 import Header from './components/Header/Header'
 import Hero from './components/Hero/Hero'
 import Categories from './components/Categories/Categories'
@@ -36,6 +37,8 @@ import Chatbot from './components/Chatbot/Chatbot'
 import MyOrdersModal from './components/MyOrdersModal/MyOrdersModal'
 import UserProfileModal from './components/UserProfileModal/UserProfileModal'
 import ToastContainer from './components/Toast/Toast'
+import ConfirmModalHost from './components/ConfirmModal/ConfirmModal'
+import NotFound from './pages/NotFound/NotFound'
 import AboutUs from './pages/AboutUs/AboutUs'
 import Contact from './pages/Contact/Contact'
 import AllReviews from './pages/AllReviews/AllReviews'
@@ -44,9 +47,9 @@ import ExpertManager from './pages/Admin/ExpertManager'
 import { useAuth } from './context/AuthContext'
 import './App.css'
 
-// Component xử lý cuộn đến phần hash (#blog, #about, v.v.)
-const ScrollToHash = () => {
-  const { hash } = useLocation()
+// Component xử lý cuộn đến phần hash (#blog, #about, v.v.) hoặc cuộn về đầu trang khi đổi route
+const ScrollManager = () => {
+  const { pathname, hash } = useLocation()
   useEffect(() => {
     if (hash) {
       const id = hash.replace('#', '')
@@ -55,20 +58,29 @@ const ScrollToHash = () => {
         setTimeout(() => {
           element.scrollIntoView({ behavior: 'smooth' })
         }, 100)
+        return
       }
     }
-  }, [hash])
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }, [pathname, hash])
   return null
 }
 
 // Thành phần bảo vệ route cho Người dùng (Phải đăng nhập mới xem được)
 const UserRoute = ({ children }) => {
   const { currentUser, loading } = useAuth()
+  const location = useLocation()
 
   if (loading) return null
 
   if (!currentUser) {
-    return <Navigate to="/login" replace />
+    return (
+      <Navigate
+        to="/login"
+        state={{ from: `${location.pathname}${location.search}` }}
+        replace
+      />
+    )
   }
 
   return children
@@ -89,11 +101,17 @@ const AdminRoute = ({ children }) => {
 // Thành phần bảo vệ route Công khai (Đã đăng nhập thì không vào Login/Register nữa)
 const PublicRoute = ({ children }) => {
   const { currentUser, loading } = useAuth()
+  const location = useLocation()
 
   if (loading) return null
 
   if (currentUser) {
-    return <Navigate to={currentUser.la_admin ? '/admin' : '/'} replace />
+    return (
+      <Navigate
+        to={currentUser.la_admin ? '/admin' : location.state?.from || '/'}
+        replace
+      />
+    )
   }
   return children
 }
@@ -129,75 +147,88 @@ function App() {
   const hideHeaderFooter = isAdminPath || isAuthPath
 
   return (
-    <div
-      className={
-        isAdminPath
-          ? 'app'
-          : 'app min-h-screen flex flex-col bg-surface text-on-surface font-body antialiased selection:bg-primary-container selection:text-on-primary-container'
-      }
-    >
-      <ScrollToHash />
-      {!hideHeaderFooter && (
-        <Header
-          onOpenOrders={() => setIsOrdersOpen(true)}
-          onOpenProfile={() => setIsProfileOpen(true)}
+    <MotionConfig reducedMotion="user">
+      <div
+        className={
+          isAdminPath
+            ? 'app'
+            : 'app min-h-screen flex flex-col bg-surface text-on-surface font-body antialiased selection:bg-primary-container selection:text-on-primary-container'
+        }
+      >
+        <ScrollManager />
+        {!hideHeaderFooter && (
+          <Header
+            onOpenOrders={() => setIsOrdersOpen(true)}
+            onOpenProfile={() => setIsProfileOpen(true)}
+          />
+        )}
+        {!hideHeaderFooter && <CartDrawer />}
+        {!hideHeaderFooter && <Chatbot />}
+
+        <Motion.div
+          key={isAdminPath ? 'admin-shell' : location.pathname}
+          initial={isAdminPath ? false : { opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.18, ease: 'easeOut' }}
+          className={isAdminPath ? undefined : 'flex-1 flex flex-col'}
+        >
+          <Routes>
+            <Route path="/" element={<HomePage />} />
+            <Route path="/shop" element={<Shop />} />
+            <Route path="/products" element={<Products />} />
+            <Route path="/products/:id" element={<ProductDetail />} />
+            <Route path="/checkout" element={<UserRoute><Checkout /></UserRoute>} />
+            <Route path="/my-orders" element={<UserRoute><MyOrders /></UserRoute>} />
+            <Route path="/profile" element={<UserRoute><Profile /></UserRoute>} />
+            <Route path="/ho-tro" element={<Support />} />
+            <Route path="/about" element={<AboutUs />} />
+            <Route path="/about-us" element={<Navigate to="/about" replace />} />
+            <Route path="/contact" element={<Contact />} />
+            <Route path="/all-reviews" element={<AllReviews />} />
+            <Route path="/chinh-sach-bao-mat" element={<PrivacyPolicy />} />
+
+            <Route path="/login" element={<PublicRoute><Login /></PublicRoute>} />
+            <Route path="/register" element={<PublicRoute><Register /></PublicRoute>} />
+
+            <Route path="/admin" element={<AdminRoute><AdminLayout /></AdminRoute>}>
+              <Route index element={<Navigate to="/admin/dashboard" replace />} />
+              <Route path="dashboard" element={<Dashboard />} />
+              <Route path="products" element={<ProductManager />} />
+              <Route path="blogs" element={<BlogManager />} />
+              <Route path="orders" element={<OrderManager />} />
+              <Route path="finance" element={<FinanceManager />} />
+              <Route path="inventory" element={<InventoryManager />} />
+              <Route path="suppliers" element={<SupplierManager />} />
+              <Route path="users" element={<UserManager />} />
+              <Route path="reviews" element={<ReviewManager />} />
+              <Route path="experts" element={<ExpertManager />} />
+              <Route path="feedbacks" element={<FeedbackManager />} />
+              <Route path="config">
+                <Route index element={<Navigate to="/admin/config/payment" replace />} />
+                <Route path="payment" element={<PaymentConfig />} />
+                <Route path="accounts" element={<AccountConfig />} />
+              </Route>
+              <Route path="bug-reports" element={<BugReportManager />} />
+            </Route>
+
+            <Route path="*" element={<NotFound />} />
+          </Routes>
+        </Motion.div>
+
+        {!hideHeaderFooter && <Footer />}
+        <ToastContainer />
+        <ConfirmModalHost />
+
+        <MyOrdersModal
+          isOpen={isOrdersOpen}
+          onClose={() => setIsOrdersOpen(false)}
         />
-      )}
-      {!hideHeaderFooter && <CartDrawer />}
-      {!hideHeaderFooter && <Chatbot />}
-
-      <Routes>
-        <Route path="/" element={<UserRoute><HomePage /></UserRoute>} />
-        <Route path="/shop" element={<UserRoute><Shop /></UserRoute>} />
-        <Route path="/products" element={<UserRoute><Products /></UserRoute>} />
-        <Route path="/products/:id" element={<UserRoute><ProductDetail /></UserRoute>} />
-        <Route path="/checkout" element={<UserRoute><Checkout /></UserRoute>} />
-        <Route path="/my-orders" element={<UserRoute><MyOrders /></UserRoute>} />
-        <Route path="/profile" element={<UserRoute><Profile /></UserRoute>} />
-        <Route path="/ho-tro" element={<Support />} />
-        <Route path="/about" element={<AboutUs />} />
-        <Route path="/about-us" element={<Navigate to="/about" replace />} />
-        <Route path="/contact" element={<Contact />} />
-        <Route path="/all-reviews" element={<AllReviews />} />
-        <Route path="/chinh-sach-bao-mat" element={<PrivacyPolicy />} />
-
-        <Route path="/login" element={<PublicRoute><Login /></PublicRoute>} />
-        <Route path="/register" element={<PublicRoute><Register /></PublicRoute>} />
-
-        <Route path="/admin" element={<AdminRoute><AdminLayout /></AdminRoute>}>
-          <Route index element={<Navigate to="/admin/dashboard" replace />} />
-          <Route path="dashboard" element={<Dashboard />} />
-          <Route path="products" element={<ProductManager />} />
-          <Route path="blogs" element={<BlogManager />} />
-          <Route path="orders" element={<OrderManager />} />
-          <Route path="finance" element={<FinanceManager />} />
-          <Route path="inventory" element={<InventoryManager />} />
-          <Route path="suppliers" element={<SupplierManager />} />
-          <Route path="users" element={<UserManager />} />
-          <Route path="reviews" element={<ReviewManager />} />
-          <Route path="experts" element={<ExpertManager />} />
-          <Route path="feedbacks" element={<FeedbackManager />} />
-          <Route path="config">
-            <Route index element={<Navigate to="/admin/config/payment" replace />} />
-            <Route path="payment" element={<PaymentConfig />} />
-            <Route path="accounts" element={<AccountConfig />} />
-          </Route>
-          <Route path="bug-reports" element={<BugReportManager />} />
-        </Route>
-      </Routes>
-
-      {!hideHeaderFooter && <Footer />}
-      {!hideHeaderFooter && <ToastContainer />}
-
-      <MyOrdersModal
-        isOpen={isOrdersOpen}
-        onClose={() => setIsOrdersOpen(false)}
-      />
-      <UserProfileModal
-        isOpen={isProfileOpen}
-        onClose={() => setIsProfileOpen(false)}
-      />
-    </div>
+        <UserProfileModal
+          isOpen={isProfileOpen}
+          onClose={() => setIsProfileOpen(false)}
+        />
+      </div>
+    </MotionConfig>
   )
 }
 

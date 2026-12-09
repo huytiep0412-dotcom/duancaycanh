@@ -1,7 +1,10 @@
+import { useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { AnimatePresence, motion as Motion } from 'framer-motion'
 import { useCart } from '../../context/CartContext'
 import { useAuth } from '../../context/AuthContext'
 import { formatVND, getImageUrl } from '../../utils/format'
+import { showToast } from '../Toast/Toast'
 import Icon from '../Icon/Icon'
 
 function CartDrawer() {
@@ -17,11 +20,30 @@ function CartDrawer() {
     removeItem,
   } = useCart()
 
+  useEffect(() => {
+    if (!isCartOpen) return
+    const prevOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setIsCartOpen(false)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.body.style.overflow = prevOverflow
+      window.removeEventListener('keydown', onKeyDown)
+    }
+  }, [isCartOpen, setIsCartOpen])
+
   const handleCheckout = () => {
     if (!currentUser) {
-      alert('Vui lòng đăng nhập để thực hiện thanh toán!')
+      showToast({
+        type: 'info',
+        title: 'Cần đăng nhập để thanh toán',
+        message: 'Giỏ hàng của bạn đã được giữ nguyên. Đăng nhập xong sẽ quay lại trang thanh toán ngay!',
+        duration: 4200,
+      })
       setIsCartOpen(false)
-      navigate('/login')
+      navigate('/login', { state: { from: '/checkout' } })
       return
     }
 
@@ -31,19 +53,27 @@ function CartDrawer() {
     navigate('/checkout')
   }
 
-  if (!isCartOpen) return null
-
   return (
-    <>
-      <div
-        onClick={() => setIsCartOpen(false)}
-        className="fixed inset-0 z-50 bg-charcoal/40 backdrop-blur-[2px] transition-opacity"
-      />
+    <AnimatePresence>
+      {isCartOpen && (
+        <>
+          <Motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            onClick={() => setIsCartOpen(false)}
+            className="fixed inset-0 z-50 bg-charcoal/40 backdrop-blur-[2px]"
+          />
 
-      <aside
-        aria-label="Giỏ hàng của bạn"
-        className="fixed top-0 right-0 z-50 h-full w-full max-w-md bg-surface border-l border-outline-variant shadow-2xl flex flex-col"
-      >
+          <Motion.aside
+            initial={{ x: '100%' }}
+            animate={{ x: 0 }}
+            exit={{ x: '100%' }}
+            transition={{ type: 'spring', stiffness: 360, damping: 34 }}
+            aria-label="Giỏ hàng của bạn"
+            className="fixed top-0 right-0 z-50 h-full w-full max-w-md bg-surface border-l border-outline-variant shadow-2xl flex flex-col"
+          >
         <div className="px-6 py-5 border-b border-outline-variant bg-surface-container-lowest flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <Icon name="shopping_bag" className="text-[22px] text-primary" />
@@ -181,8 +211,10 @@ function CartDrawer() {
             <Icon name="arrow_forward" className="text-[18px]" />
           </button>
         </div>
-      </aside>
-    </>
+          </Motion.aside>
+        </>
+      )}
+    </AnimatePresence>
   )
 }
 

@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { AnimatePresence, motion as Motion } from 'framer-motion'
 import { API_BASE } from '../../config'
 import { formatVND, getImageUrl } from '../../utils/format'
 import Icon from '../Icon/Icon'
@@ -39,6 +40,15 @@ const Chatbot = () => {
     window.addEventListener('open-chatbot', handleOpen)
     return () => window.removeEventListener('open-chatbot', handleOpen)
   }, [])
+
+  useEffect(() => {
+    if (!isOpen) return
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setIsOpen(false)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [isOpen])
 
   const sendMessage = async (textToSend) => {
     const userText = (textToSend || '').trim()
@@ -107,11 +117,17 @@ const Chatbot = () => {
 
   return (
     <div className="fixed bottom-6 right-6 z-40 flex flex-col items-end gap-3">
-      {isOpen && (
-        <section
-          aria-label="Trợ Lý Cây Xanh Aether AI"
-          className="w-[380px] max-w-[calc(100vw-2rem)] h-[600px] max-h-[calc(100vh-7rem)] bg-surface border border-outline-variant rounded-xl shadow-2xl overflow-hidden flex flex-col"
-        >
+      <AnimatePresence>
+        {isOpen && (
+          <Motion.section
+            initial={{ opacity: 0, y: 16, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 12, scale: 0.96 }}
+            transition={{ duration: 0.2, ease: 'easeOut' }}
+            style={{ transformOrigin: 'bottom right' }}
+            aria-label="Trợ Lý Cây Xanh Aether AI"
+            className="w-[380px] max-w-[calc(100vw-2rem)] h-[600px] max-h-[calc(100vh-7rem)] bg-surface border border-outline-variant rounded-xl shadow-2xl overflow-hidden flex flex-col"
+          >
           {/* 1. Chatbot Header */}
           <header className="bg-primary text-on-primary px-4 py-3.5 flex items-center justify-between gap-3 shrink-0">
             <div className="flex items-center gap-3 min-w-0">
@@ -266,8 +282,9 @@ const Chatbot = () => {
               <Icon name="send" className="text-[18px]" />
             </button>
           </form>
-        </section>
-      )}
+          </Motion.section>
+        )}
+      </AnimatePresence>
 
       {/* Floating Widget Launcher Button */}
       <button

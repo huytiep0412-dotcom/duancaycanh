@@ -5,6 +5,7 @@ import { useCart } from '../../context/CartContext'
 import { API_BASE } from '../../config'
 import { formatVND, getImageUrl } from '../../utils/format'
 import { showToast } from '../../components/Toast/Toast'
+import { showConfirm } from '../../components/ConfirmModal/ConfirmModal'
 import Icon from '../../components/Icon/Icon'
 
 const SHIPPING_METHODS = [
@@ -157,19 +158,19 @@ function Checkout() {
       !newAddr.xa.trim() ||
       !newAddr.chi_tiet.trim()
     ) {
-      alert('Vui lòng điền đầy đủ tất cả các trường thông tin!')
+      showToast('Vui lòng điền đầy đủ tất cả các trường thông tin!', 'error')
       return
     }
 
     if (newAddr.ho_ten.trim().length < 2) {
-      alert('Họ tên không hợp lệ!')
+      showToast('Họ tên không hợp lệ!', 'error')
       return
     }
 
     const rawPhone = newAddr.so_dien_thoai.replace(/\s/g, '')
     const vnfRegex = /((09|03|07|08|05)+([0-9]{8})\b)/g
     if (!vnfRegex.test(rawPhone)) {
-      alert('Số điện thoại không đúng định dạng Việt Nam!')
+      showToast('Số điện thoại không đúng định dạng Việt Nam!', 'error')
       return
     }
 
@@ -205,21 +206,33 @@ function Checkout() {
         setNewAddr({ ho_ten: '', so_dien_thoai: '', tinh: '', huyen: '', xa: '', chi_tiet: '' })
       }
     } catch {
-      alert('Lỗi kết nối server!')
+      showToast('Lỗi kết nối server!', 'error')
     }
   }
 
   const handleDeleteAddress = async (id, e) => {
     e.stopPropagation()
-    if (!window.confirm('Bạn có chắc chắn muốn xóa địa chỉ này?')) return
+    const ok = await showConfirm({
+      title: 'Xóa địa chỉ giao hàng',
+      message: 'Bạn có chắc chắn muốn xóa địa chỉ này khỏi sổ địa chỉ?',
+      confirmText: 'Xóa địa chỉ',
+      cancelText: 'Giữ lại',
+      variant: 'danger',
+    })
+    if (!ok) return
     try {
       const res = await fetch(`${API_BASE}/nguoi-dung/addresses/${id}`, {
         method: 'DELETE',
         headers: { Authorization: `Bearer ${sessionStorage.getItem('token')}` },
       })
-      if (res.ok) fetchCheckoutData()
+      if (res.ok) {
+        fetchCheckoutData()
+        showToast('Đã xóa địa chỉ thành công!', 'success')
+      } else {
+        showToast('Không thể xóa địa chỉ này!', 'error')
+      }
     } catch {
-      alert('Lỗi khi xóa địa chỉ')
+      showToast('Lỗi khi xóa địa chỉ', 'error')
     }
   }
 
@@ -281,7 +294,12 @@ function Checkout() {
       fetch(`${API_BASE}/don-hang/payment-failed/${paymentOrderId}`, { method: 'POST' }).catch(
         (err) => console.error('Lỗi báo thất bại:', err)
       )
-      alert('Giao dịch đã hết hạn thanh toán (10 phút). Trạng thái: Thanh toán thất bại.')
+      showToast({
+        type: 'warning',
+        title: 'Hết thời gian thanh toán',
+        message: 'Giao dịch đã hết hạn thanh toán (10 phút). Trạng thái: Thanh toán thất bại.',
+        duration: 5500,
+      })
       setShowQRModal(false)
     }
 
@@ -300,7 +318,12 @@ function Checkout() {
           const data = await res.json()
           if (data.trang_thai === 'Chờ xác nhận' || data.status === 'Paid') {
             setShowQRModal(false)
-            alert('Thanh toán thành công! Đơn hàng đang được chờ xác nhận.')
+            showToast({
+              type: 'success',
+              title: 'Thanh toán thành công!',
+              message: 'Đơn hàng đang được chờ xác nhận.',
+              duration: 4500,
+            })
             clearCart()
             navigate('/my-orders')
           }
@@ -367,11 +390,11 @@ function Checkout() {
               setTimeLeft(600)
               setShowQRModal(true)
             } else {
-              alert('Lỗi tạo link thanh toán PayOS')
+              showToast(payosData?.message || 'Lỗi tạo link thanh toán PayOS', 'error')
             }
           } catch (err) {
             console.error('Lỗi PayOS:', err)
-            alert('Lỗi kết nối đến cổng thanh toán!')
+            showToast('Lỗi kết nối đến cổng thanh toán!', 'error')
           }
           setLoading(false)
         } else {
@@ -384,12 +407,12 @@ function Checkout() {
           navigate('/my-orders')
         }
       } else {
-        alert(data.message || 'Lỗi xử lý đơn hàng!')
+        showToast(data.message || 'Lỗi xử lý đơn hàng!', 'error')
         setLoading(false)
       }
     } catch (err) {
       console.error('Submit Error:', err)
-      alert('Lỗi kết nối hoặc hệ thống!')
+      showToast('Lỗi kết nối hoặc hệ thống!', 'error')
       setLoading(false)
     }
   }

@@ -130,8 +130,11 @@ app.get('/', (req, res) => {
 
 // ─── Xử lý lỗi chung (không lộ stack trace ra ngoài) ───
 app.use((err, req, res, next) => {
-  if (err.type === 'entity.too.large') {
-    return res.status(413).json({ success: false, message: 'Dữ liệu gửi lên quá lớn (tối đa 1MB)!' })
+  if (err.type === 'entity.too.large' || err.code === 'LIMIT_FILE_SIZE') {
+    return res.status(413).json({ success: false, message: 'Dữ liệu/tệp gửi lên vượt quá giới hạn cho phép!' })
+  }
+  if (err.message && err.message.includes('Chỉ chấp nhận ảnh')) {
+    return res.status(400).json({ success: false, message: err.message })
   }
   if (err.message === 'Not allowed by CORS') {
     return res.status(403).json({ success: false, message: 'Origin không được phép truy cập!' })

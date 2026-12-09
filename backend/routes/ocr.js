@@ -23,7 +23,7 @@ router.post('/cccd', upload.single('image'), async (req, res) => {
     if (!req.file) return res.status(400).json({ success: false, message: 'No file uploaded' })
 
     console.log('--- Scanning ID Card with Gemini AI (Pro Mode) ---')
-    const model = genAI.getGenerativeModel({ model: "gemini-flash-latest" })
+    const model = genAI.getGenerativeModel({ model: "gemini-3.5-flash" })
     
     const prompt = `Extract info from this Vietnamese ID Card (CCCD). 
     Return ONLY a JSON object with THESE EXACT KEYS:

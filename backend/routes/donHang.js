@@ -2,6 +2,7 @@ const express = require('express')
 const router = express.Router()
 const { sql, getPool, query } = require('../db')
 const { verifyToken } = require('../middleware/authMiddleware')
+const { sendOrderConfirmationEmail } = require('../utils/emailService')
 const { PayOS } = require("@payos/node");
 
 // Khởi tạo PayOS an toàn (Bản 2.x dùng Object)
@@ -74,7 +75,7 @@ router.get('/my-orders', verifyToken, async (req, res) => {
 // Xử lý thanh toán đơn hàng với Transaction
 // ─────────────────────────────────────────────────
 router.post('/checkout', verifyToken, async (req, res) => {
-  const { cartItems, totalAmount, dia_chi, phuong_thuc_thanh_toan } = req.body
+  const { cartItems, totalAmount, dia_chi, phuong_thuc_thanh_toan, so_dien_thoai, ho_ten } = req.body
   const userId = req.user.id
 
   if (!cartItems || cartItems.length === 0) {
@@ -158,13 +159,47 @@ router.post('/checkout', verifyToken, async (req, res) => {
 
     await transaction.commit()
 
+    // --- GỬI GMAIL XÁC NHẬN ĐƠN HÀNG & NGÀY DỰ KIẾN GIAO HÀNG ---
+    let emailResult = null
+    try {
+      let customerPhone = (so_dien_thoai || '').trim()
+      let customerName = (ho_ten || '').trim()
+      let customerEmail = (req.user?.email || '').trim()
+
+      const userRes = await query(
+        'SELECT email, ho_ten, so_dien_thoai FROM NguoiDung WHERE id = @userId',
+        { userId }
+      )
+      if (userRes.recordset.length > 0) {
+        customerEmail = customerEmail || userRes.recordset[0].email || ''
+        customerPhone = customerPhone || userRes.recordset[0].so_dien_thoai || ''
+        customerName = customerName || userRes.recordset[0].ho_ten || ''
+      }
+
+      emailResult = await sendOrderConfirmationEmail({
+        orderId,
+        toEmail: customerEmail,
+        customerName,
+        customerPhone,
+        address: dia_chi,
+        cartItems,
+        totalAmount,
+        paymentMethod: phuong_thuc_thanh_toan || 'COD',
+      })
+    } catch (emailErr) {
+      console.error('Lỗi gửi Gmail xác nhận đơn hàng:', emailErr.message)
+    }
+
     // --- THÊM THÔNG BÁO TỚI NGƯỜI DÙNG ---
     try {
       const laCK = phuong_thuc_thanh_toan === 'Chuyển khoản'
       const tieuDe = laCK ? `Đơn hàng #${orderId} đang chờ thanh toán` : `Đặt hàng thành công`
+      const ngayDuKienText = emailResult?.estimatedDeliveryDate
+        ? ` Dự kiến giao hàng: ${emailResult.estimatedDeliveryDate}.`
+        : ''
       const noiDungCheckout = laCK
-        ? `Đơn hàng #${orderId} đã được tạo. Vui lòng hoàn tất thanh toán chuyển khoản để chúng tôi xử lý.`
-        : `Đơn hàng #${orderId} của bạn đã được đặt thành công. Phương thức: ${phuong_thuc_thanh_toan || 'COD'}. Chúng tôi sẽ xử lý sớm nhất!`
+        ? `Đơn hàng #${orderId} đã được tạo.${ngayDuKienText} Vui lòng hoàn tất thanh toán chuyển khoản để chúng tôi xử lý.`
+        : `Đơn hàng #${orderId} của bạn đã được đặt thành công. Phương thức: ${phuong_thuc_thanh_toan || 'COD'}.${ngayDuKienText}`
       await query(`
         INSERT INTO ThongBao (id_nguoi_dung, tieu_de, noi_dung, loai, ngay_tao)
         VALUES (@userId, @tieuDe, @noiDung, 'DonHang', GETUTCDATE())
@@ -228,7 +263,8 @@ router.post('/checkout', verifyToken, async (req, res) => {
           success: true,
           message: 'Đang chuyển hướng thanh toán...',
           orderId: orderId,
-          checkoutUrl: paymentLinkResponse.checkoutUrl
+          checkoutUrl: paymentLinkResponse.checkoutUrl,
+          emailNotification: emailResult
         });
       } catch (payosError) {
         console.error('❌ Lỗi PayOS Checkout:', payosError);
@@ -244,7 +280,8 @@ router.post('/checkout', verifyToken, async (req, res) => {
     res.status(201).json({
       success: true,
       message: 'Đặt hàng thành công!',
-      orderId
+      orderId,
+      emailNotification: emailResult
     })
 
   } catch (err) {

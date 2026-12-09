@@ -1,5 +1,7 @@
 import { useState, useRef, useEffect } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { API_BASE } from '../../config'
+import { formatVND, getImageUrl } from '../../utils/format'
 import Icon from '../Icon/Icon'
 
 const QUICK_CHIPS = [
@@ -17,6 +19,7 @@ const createWelcomeMessage = () => ({
 })
 
 const Chatbot = () => {
+  const navigate = useNavigate()
   const [isOpen, setIsOpen] = useState(false)
   const [messages, setMessages] = useState([createWelcomeMessage()])
   const [inputValue, setInputValue] = useState('')
@@ -72,6 +75,7 @@ const Chatbot = () => {
         text:
           data.text ||
           `Lỗi: ${data.error || 'Trục trặc hệ thống'} (${data.detail || 'Không có chi tiết'})`,
+        products: Array.isArray(data.products) ? data.products : [],
         sender: 'bot',
         time: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }),
       }
@@ -184,11 +188,45 @@ const Chatbot = () => {
                 </div>
               ) : (
                 <div key={msg.id} className="flex items-start gap-2">
-                  <div className="bg-surface-container-lowest border border-outline-variant rounded-xl rounded-tl-sm px-3.5 py-2.5 max-w-[88%]">
+                  <div className="bg-surface-container-lowest border border-outline-variant rounded-xl rounded-tl-sm px-3.5 py-2.5 max-w-[90%]">
                     <p className="font-body text-body-md text-on-surface whitespace-pre-line">
                       {msg.text}
                     </p>
-                    <span className="block text-[10px] text-outline mt-1">{msg.time}</span>
+                    {msg.products && msg.products.length > 0 && (
+                      <div className="mt-2.5 flex flex-col gap-2">
+                        {msg.products.map((p) => (
+                          <button
+                            key={p.id}
+                            type="button"
+                            onClick={() => navigate(`/products/${p.id}`)}
+                            className="w-full text-left flex items-center gap-2.5 p-2 rounded-lg bg-surface-container-low hover:bg-secondary-container border border-outline-variant hover:border-primary transition-colors group"
+                          >
+                            <img
+                              src={getImageUrl(p.anh_bia)}
+                              alt={p.ten_san_pham}
+                              loading="lazy"
+                              className="w-12 h-12 rounded-md object-cover shrink-0 bg-surface-container"
+                            />
+                            <div className="min-w-0 flex-1">
+                              <p className="font-title text-label-lg text-on-surface truncate group-hover:text-primary">
+                                {p.ten_san_pham}
+                              </p>
+                              <p className="font-label text-label-sm text-on-surface-variant truncate">
+                                {p.ten_danh_muc}
+                              </p>
+                              <p className="font-mono text-label-md text-primary font-semibold mt-0.5">
+                                {formatVND(p.gia_ban)}
+                              </p>
+                            </div>
+                            <Icon
+                              name="chevron_right"
+                              className="text-[18px] text-outline group-hover:text-primary shrink-0"
+                            />
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    <span className="block text-[10px] text-outline mt-1.5">{msg.time}</span>
                   </div>
                 </div>
               )

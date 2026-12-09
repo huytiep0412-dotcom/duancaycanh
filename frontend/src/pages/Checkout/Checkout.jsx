@@ -333,6 +333,8 @@ function Checkout() {
     const orderData = {
       cartItems,
       totalAmount: finalTotal,
+      ho_ten: customerName.trim(),
+      so_dien_thoai: customerPhone.trim(),
       dia_chi: resolvedAddress,
       phuong_thuc_thanh_toan: paymentMethod,
     }
@@ -373,7 +375,11 @@ function Checkout() {
           }
           setLoading(false)
         } else {
-          showToast('Đặt hàng thành công!')
+          const emailInfo = data.emailNotification
+          const deliveryInfo = emailInfo?.estimatedDeliveryDate
+            ? ` Dự kiến giao: ${emailInfo.estimatedDeliveryDate}. Đã gửi Gmail xác nhận tới ${emailInfo.email || 'email của bạn'}.`
+            : ''
+          showToast(`Đặt hàng thành công!${deliveryInfo}`)
           clearCart()
           navigate('/my-orders')
         }

@@ -29,6 +29,7 @@ async function ensureSecuritySchema() {
     await ensureColumn('NguoiDung', 'two_factor_secret', 'VARCHAR(128) NULL')
     await ensureColumn('NguoiDung', 'email_otp_hash', 'VARCHAR(128) NULL')
     await ensureColumn('NguoiDung', 'email_otp_expires', 'DATETIME NULL')
+    await ensureColumn('NguoiDung', 'google_id', 'VARCHAR(128) NULL')
 
     await query(`
       CREATE TABLE IF NOT EXISTS LichSuMatKhau (

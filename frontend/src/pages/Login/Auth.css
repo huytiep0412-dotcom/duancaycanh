@@ -196,6 +196,70 @@
   transform: translateY(0);
 }
 
+.auth-form__submit:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+/* Divider */
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 4px 0;
+  color: #717973;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.auth-divider::before,
+.auth-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: #DDE4DE;
+}
+
+/* Google login button */
+.auth-form__google-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  padding: 14px 24px;
+  background: #FFFFFF;
+  color: #1F2937;
+  border: 1.5px solid #DDE4DE;
+  border-radius: 9999px;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 150ms ease-out;
+}
+
+.auth-form__google-btn:hover:not(:disabled) {
+  border-color: #1B4332;
+  background: #F4F7F4;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(27, 67, 50, 0.1);
+}
+
+.auth-form__google-btn:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.auth-form__google-btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.auth-form__google-icon {
+  flex-shrink: 0;
+}
+
 /* Switch link */
 .auth-page__switch {
   text-align: center;
@@ -360,7 +424,8 @@
     font-size: 14px;
   }
 
-  .auth-form__submit {
+  .auth-form__submit,
+  .auth-form__google-btn {
     padding: 14px;
   }
 }

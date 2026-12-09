@@ -1,6 +1,7 @@
 const express = require('express')
 const router  = express.Router()
 const bcrypt  = require('bcrypt')
+const crypto  = require('crypto')
 const jwt     = require('jsonwebtoken')
 const { query } = require('../db')
 const { verifyToken, requireAdmin } = require('../middleware/authMiddleware')
@@ -217,6 +218,209 @@ router.post('/login', async (req, res) => {
     return res.status(500).json({
       success: false,
       message: 'Lỗi máy chủ khi đăng nhập!',
+    })
+  }
+})
+
+// ─────────────────────────────────────────────────
+// GET /api/auth/google-config  – Trả về Google Client ID công khai cho frontend
+// ─────────────────────────────────────────────────
+router.get('/google-config', (req, res) => {
+  const clientId = (process.env.GOOGLE_CLIENT_ID || '').trim()
+  return res.json({
+    success: true,
+    enabled: Boolean(clientId),
+    clientId,
+  })
+})
+
+async function verifyGoogleUser({ accessToken, credential, expectedClientId }) {
+  if (credential) {
+    const tokenRes = await fetch(
+      `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`
+    )
+    if (!tokenRes.ok) {
+      throw new Error('Google ID token không hợp lệ hoặc đã hết hạn!')
+    }
+    const info = await tokenRes.json()
+    if (info.aud !== expectedClientId) {
+      throw new Error('Google token không khớp Client ID của ứng dụng!')
+    }
+    if (info.email_verified !== 'true' && info.email_verified !== true) {
+      throw new Error('Email Google của bạn chưa được xác minh!')
+    }
+    return {
+      googleId: info.sub,
+      email: String(info.email || '').trim().toLowerCase(),
+      hoTen: info.name || String(info.email || '').split('@')[0] || 'Người dùng Google',
+      anhDaiDien: info.picture || null,
+    }
+  }
+
+  if (accessToken) {
+    const tokenInfoRes = await fetch(
+      `https://oauth2.googleapis.com/tokeninfo?access_token=${encodeURIComponent(accessToken)}`
+    )
+    if (!tokenInfoRes.ok) {
+      throw new Error('Google access token không hợp lệ hoặc đã hết hạn!')
+    }
+    const tokenInfo = await tokenInfoRes.json()
+    const tokenAud = tokenInfo.aud || tokenInfo.azp
+    if (tokenAud !== expectedClientId) {
+      throw new Error('Google token không khớp Client ID của ứng dụng!')
+    }
+
+    const userInfoRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    })
+    if (!userInfoRes.ok) {
+      throw new Error('Không thể lấy thông tin tài khoản từ Google!')
+    }
+    const profile = await userInfoRes.json()
+    if (!profile.email || profile.email_verified === false) {
+      throw new Error('Email Google của bạn chưa được xác minh!')
+    }
+    return {
+      googleId: profile.sub,
+      email: String(profile.email).trim().toLowerCase(),
+      hoTen: profile.name || String(profile.email).split('@')[0] || 'Người dùng Google',
+      anhDaiDien: profile.picture || null,
+    }
+  }
+
+  throw new Error('Thiếu mã xác thực từ Google!')
+}
+
+// ─────────────────────────────────────────────────
+// POST /api/auth/google  – Đăng nhập / tự động đăng ký bằng Google
+// ─────────────────────────────────────────────────
+router.post('/google', async (req, res) => {
+  const { accessToken, credential } = req.body || {}
+  const clientId = (process.env.GOOGLE_CLIENT_ID || '').trim()
+
+  if (!clientId) {
+    return res.status(503).json({
+      success: false,
+      message: 'Đăng nhập Google chưa được cấu hình (thiếu GOOGLE_CLIENT_ID trên máy chủ).',
+    })
+  }
+
+  if (!accessToken && !credential) {
+    return res.status(400).json({
+      success: false,
+      message: 'Thiếu thông tin xác thực từ Google!',
+    })
+  }
+
+  try {
+    const googleProfile = await verifyGoogleUser({
+      accessToken,
+      credential,
+      expectedClientId: clientId,
+    })
+
+    const existingRes = await query(
+      `SELECT id, email, ho_ten, vai_tro, anh_dai_dien, dang_hoat_dong, google_id,
+              ngay_doi_mat_khau, two_factor_enabled, two_factor_method, two_factor_secret
+       FROM NguoiDung
+       WHERE google_id = @googleId OR email = @email
+       LIMIT 1`,
+      { googleId: googleProfile.googleId, email: googleProfile.email }
+    )
+
+    let user = existingRes.recordset[0]
+
+    if (!user) {
+      const randomPassword = crypto.randomBytes(32).toString('hex')
+      const mat_khau_hash = await bcrypt.hash(randomPassword, SALT_ROUNDS)
+
+      const insertRes = await query(
+        `INSERT INTO NguoiDung (email, mat_khau_hash, ho_ten, anh_dai_dien, google_id, ngay_doi_mat_khau)
+         VALUES (@email, @mat_khau_hash, @ho_ten, @anh_dai_dien, @google_id, NOW())`,
+        {
+          email: googleProfile.email,
+          mat_khau_hash,
+          ho_ten: googleProfile.hoTen,
+          anh_dai_dien: googleProfile.anhDaiDien,
+          google_id: googleProfile.googleId,
+        }
+      )
+
+      const createdRes = await query(
+        `SELECT id, email, ho_ten, vai_tro, anh_dai_dien, dang_hoat_dong, google_id,
+                ngay_doi_mat_khau, two_factor_enabled, two_factor_method, two_factor_secret
+         FROM NguoiDung
+         WHERE id = @id`,
+        { id: insertRes.insertId }
+      )
+      user = createdRes.recordset[0]
+    } else {
+      if (!user.dang_hoat_dong) {
+        return res.status(403).json({
+          success: false,
+          message: 'Tài khoản của bạn đã bị khóa. Vui lòng liên hệ hỗ trợ!',
+        })
+      }
+
+      if (!user.google_id || (!user.anh_dai_dien && googleProfile.anhDaiDien)) {
+        await query(
+          `UPDATE NguoiDung
+           SET google_id = COALESCE(google_id, @googleId),
+               anh_dai_dien = COALESCE(NULLIF(anh_dai_dien, ''), @anhDaiDien)
+           WHERE id = @id`,
+          {
+            googleId: googleProfile.googleId,
+            anhDaiDien: googleProfile.anhDaiDien,
+            id: user.id,
+          }
+        )
+        if (!user.anh_dai_dien && googleProfile.anhDaiDien) {
+          user.anh_dai_dien = googleProfile.anhDaiDien
+        }
+      }
+    }
+
+    if (user.two_factor_enabled) {
+      const method = user.two_factor_method === 'email' ? 'email' : 'totp'
+      const tempToken = jwt.sign(
+        { id: user.id, purpose: '2fa', method },
+        getJwtSecret(),
+        { expiresIn: '5m' }
+      )
+
+      if (method === 'email') {
+        const otp = generateEmailOtp()
+        const otpHash = hashOtp(otp)
+        await query(
+          `UPDATE NguoiDung
+           SET email_otp_hash = @otpHash,
+               email_otp_expires = DATE_ADD(NOW(), INTERVAL 5 MINUTE)
+           WHERE id = @id`,
+          { otpHash, id: user.id }
+        )
+        await sendSecurityOtpEmail(user.email, otp, user.ho_ten)
+      }
+
+      return res.status(200).json({
+        success: true,
+        requires2FA: true,
+        twoFactorMethod: method,
+        tempToken,
+        message:
+          method === 'email'
+            ? 'Mã xác thực OTP đã được gửi tới email của bạn. Vui lòng nhập mã 6 số!'
+            : 'Vui lòng nhập mã 6 số từ ứng dụng Authenticator!',
+      })
+    }
+
+    logAudit(req, 'DANG_NHAP_THANH_CONG', `NguoiDung#${user.id}`, { method: 'google' }, user)
+    return res.status(200).json(buildAuthPayload(user))
+  } catch (err) {
+    console.error('[Auth/Google] Error:', err.message)
+    const status = err.message.includes('Google') ? 401 : 500
+    return res.status(status).json({
+      success: false,
+      message: err.message || 'Lỗi xác thực tài khoản Google!',
     })
   }
 })

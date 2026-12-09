@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { FiPackage, FiClock, FiChevronRight, FiMapPin, FiX } from 'react-icons/fi'
 import { useAuth } from '../../context/AuthContext'
 import { useCart } from '../../context/CartContext'
+import { showToast } from '../../components/Toast/Toast'
 import './MyOrders.css'
 
 const API = `${API_ORIGIN}/api`
@@ -19,9 +20,14 @@ function MyOrders() {
     // [RESTORED] Kiểm tra thông báo từ PayOS
     const queryParams = new URLSearchParams(window.location.search);
     if (queryParams.get('status') === 'PAID') {
-      window.history.replaceState({}, document.title, window.location.pathname);
-      clearCart(); // XÓA GIỎ HÀNG NGAY KHI QUAY VỀ THÀNH CÔNG
-      alert('Thanh toán thành công! Cảm ơn bạn đã mua hàng.');
+      window.history.replaceState({}, document.title, window.location.pathname)
+      clearCart() // XÓA GIỎ HÀNG NGAY KHI QUAY VỀ THÀNH CÔNG
+      showToast({
+        type: 'success',
+        title: 'Thanh toán thành công!',
+        message: 'Cảm ơn bạn đã mua hàng tại Aether Plant Shop.',
+        duration: 4500,
+      })
     }
 
     const fetchOrders = async () => {
@@ -29,12 +35,18 @@ function MyOrders() {
       try {
         const token = sessionStorage.getItem('token')
         const res = await fetch(`${API}/don-hang/my-orders`, {
-          headers: { 'Authorization': `Bearer ${token}` }
+          headers: { Authorization: `Bearer ${token}` },
         })
         const data = await res.json()
-        setOrders(data)
+        if (!res.ok) {
+          showToast(data?.message || 'Không thể tải danh sách đơn hàng', 'error')
+          setOrders([])
+        } else {
+          setOrders(Array.isArray(data) ? data : [])
+        }
       } catch (err) {
         console.error('Error fetching orders:', err)
+        showToast('Lỗi kết nối khi tải đơn hàng', 'error')
       } finally {
         setLoading(false)
       }
@@ -52,7 +64,14 @@ function MyOrders() {
 
   const formatVND = (n) => new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(n)
 
-  if (loading) return <div className="loading-screen">Đang tải đơn hàng...</div>
+  if (loading) {
+    return (
+      <div className="loading-screen flex flex-col items-center justify-center gap-3 min-h-[60vh]">
+        <span className="w-8 h-8 rounded-full border-2 border-primary border-t-transparent animate-spin" />
+        <span>Đang tải đơn hàng...</span>
+      </div>
+    )
+  }
 
   return (
     <div className="my-orders-page">

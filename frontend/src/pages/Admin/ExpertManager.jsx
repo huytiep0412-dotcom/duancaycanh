@@ -3,6 +3,7 @@ import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { motion, AnimatePresence } from 'framer-motion';
 import { FiPlus, FiEdit2, FiTrash2, FiSave, FiX, FiMail, FiFacebook, FiAward, FiInfo, FiCamera } from 'react-icons/fi';
+import { showConfirm } from '../../components/ConfirmModal/ConfirmModal';
 import './ExpertManager.css';
 
 const ExpertManager = () => {
@@ -82,7 +83,13 @@ const ExpertManager = () => {
   };
 
   const handleDelete = async (id) => {
-    if (window.confirm('Bạn có chắc chắn muốn xóa chuyên gia này?')) {
+    const ok = await showConfirm({
+      title: 'Xóa chuyên gia',
+      message: 'Bạn có chắc chắn muốn xóa chuyên gia này?',
+      confirmText: 'Xóa',
+      cancelText: 'Hủy',
+    });
+    if (ok) {
       try {
         await axios.delete(`${API_ORIGIN}/api/experts/${id}`);
         showNotification('success', 'Đã xóa chuyên gia');

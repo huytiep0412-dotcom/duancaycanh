@@ -6,6 +6,8 @@ import {
   FiChevronLeft, FiChevronRight, FiFileText, FiAlertCircle
 } from 'react-icons/fi'
 import '../Admin/ProductManager.css'
+import { showToast as notifyToast } from '../../components/Toast/Toast'
+import { showConfirm } from '../../components/ConfirmModal/ConfirmModal'
 
 const CATEGORIES = ['Plant Care', 'Indoor Garden', 'Succulents', 'Plant Tips', 'Outdoor', 'DIY', 'News']
 const API = API_ORIGIN
@@ -91,16 +93,28 @@ function BlogManager() {
     setModal({ open: false, mode: 'add', blog: null })
   }
 
-  const handleDelete = (id) => {
-    if (!window.confirm('Bạn có chắc muốn xóa bài viết này?')) return
+  const handleDelete = async (id) => {
+    const ok = await showConfirm({
+      title: 'Xóa bài viết',
+      message: 'Bạn có chắc muốn xóa bài viết này?',
+      confirmText: 'Xóa',
+      cancelText: 'Hủy',
+    })
+    if (!ok) return
     setBlogs(prev => prev.filter(b => b.BlogID !== id))
     setSelectedIds(prev => prev.filter(x => x !== id))
     showToast('Đã xóa bài viết!')
   }
 
-  const handleDeleteSelected = () => {
+  const handleDeleteSelected = async () => {
     if (!selectedIds.length) return
-    if (!window.confirm(`Xóa ${selectedIds.length} bài viết đã chọn?`)) return
+    const ok = await showConfirm({
+      title: 'Xóa nhiều bài viết',
+      message: `Xóa ${selectedIds.length} bài viết đã chọn?`,
+      confirmText: 'Xóa tất cả',
+      cancelText: 'Hủy',
+    })
+    if (!ok) return
     setBlogs(prev => prev.filter(b => !selectedIds.includes(b.BlogID)))
     setSelectedIds([])
     showToast(`Đã xóa ${selectedIds.length} bài viết!`)
@@ -290,7 +304,7 @@ function BlogForm({ blog, onSave, onCancel, mode }) {
   const handleChange = (field, value) => setForm(prev => ({ ...prev, [field]: value }))
   const handleSubmit = (e) => {
     e.preventDefault()
-    if (!form.Title.trim()) { alert('Vui lòng nhập tiêu đề!'); return }
+    if (!form.Title.trim()) { notifyToast('Vui lòng nhập tiêu đề!', 'error'); return }
     onSave(form)
   }
 

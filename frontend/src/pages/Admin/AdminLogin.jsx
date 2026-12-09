@@ -2,6 +2,7 @@ import { API_ORIGIN } from '../../config'
 import { useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { FiUser, FiLock, FiEye, FiEyeOff, FiAlertCircle, FiArrowLeft } from 'react-icons/fi'
+import { showToast as notifyToast } from '../../components/Toast/Toast'
 import './AdminLogin.css'
 
 function AdminLogin() {
@@ -25,7 +26,12 @@ function AdminLogin() {
     sessionStorage.setItem('adminUser', JSON.stringify(data.user))
 
     if (data.passwordExpired) {
-      alert('Mật khẩu quản trị của bạn đã quá hạn 90 ngày. Vui lòng đổi mật khẩu mới ngay!')
+      notifyToast({
+        type: 'warning',
+        title: 'Mật khẩu đã hết hạn',
+        message: 'Mật khẩu quản trị của bạn đã quá hạn 90 ngày. Vui lòng đổi mật khẩu mới ngay!',
+        duration: 6000,
+      })
       navigate('/admin/config/accounts')
     } else {
       navigate('/admin/products')

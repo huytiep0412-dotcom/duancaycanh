@@ -158,21 +158,38 @@ function ProductDetail() {
   const handleBuyNow = () => {
     if (isOutOfStock) return
     addSelectedToCart()
+    if (!currentUser) {
+      showToast({
+        type: 'info',
+        title: 'Đăng nhập để hoàn tất đơn hàng',
+        message: 'Sản phẩm đã được thêm vào giỏ. Đăng nhập xong sẽ chuyển thẳng tới thanh toán!',
+        duration: 4000,
+      })
+      navigate('/login', { state: { from: '/checkout' } })
+      return
+    }
     navigate('/checkout')
   }
 
   const handleSubmitReview = async (e) => {
     e.preventDefault()
     if (!currentUser) {
-      showToast('Vui lòng đăng nhập để gửi đánh giá', 'error')
-      navigate('/login')
+      showToast({
+        type: 'info',
+        title: 'Cần đăng nhập',
+        message: 'Vui lòng đăng nhập để gửi đánh giá sản phẩm này.',
+      })
+      navigate('/login', { state: { from: `/products/${id}` } })
       return
     }
     setSubmittingReview(true)
     try {
+      const token = sessionStorage.getItem('token')
+      const headers = { 'Content-Type': 'application/json' }
+      if (token) headers.Authorization = `Bearer ${token}`
       const res = await fetch(`${API_BASE}/danh-gia`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({
           id_san_pham: product.id,
           id_nguoi_dung: currentUser.id,

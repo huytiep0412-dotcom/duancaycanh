@@ -1,12 +1,15 @@
 import { API_ORIGIN } from '../../config'
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { FiEye, FiEyeOff, FiMail, FiLock, FiUser } from 'react-icons/fi'
 import { validateStrongPassword } from '../../utils/passwordPolicy'
+import { showToast } from '../../components/Toast/Toast'
 import '../Login/Auth.css'
 
 function Register() {
   const navigate = useNavigate()
+  const location = useLocation()
+  const from = location.state?.from || '/'
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -49,8 +52,13 @@ function Register() {
         throw new Error(data.message || data.error || 'Đăng ký thất bại')
       }
       
-      alert('Đăng ký thành công! Hãy tiếp tục đăng nhập.')
-      navigate('/login')
+      showToast({
+        type: 'success',
+        title: 'Đăng ký thành công!',
+        message: 'Tài khoản của bạn đã sẵn sàng. Mời bạn đăng nhập để tiếp tục.',
+        duration: 4200,
+      })
+      navigate('/login', { state: { from, email: email.trim() } })
     } catch (err) {
       setError(err.message)
     } finally {
@@ -173,7 +181,10 @@ function Register() {
           {/* Switch to Login */}
           <p className="auth-page__switch">
             Đã có tài khoản?{' '}
-            <Link to="/login" className="auth-page__switch-link">Đăng nhập</Link>
+            <Link to="/login" state={{ from }} className="auth-page__switch-link">Đăng nhập</Link>
+          </p>
+          <p className="auth-page__switch" style={{ marginTop: '10px' }}>
+            <Link to="/" className="auth-page__switch-link">← Tiếp tục xem cửa hàng</Link>
           </p>
         </div>
       </div>

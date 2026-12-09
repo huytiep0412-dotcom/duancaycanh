@@ -5,6 +5,8 @@ import {
   FiMessageSquare
 } from 'react-icons/fi'
 import '../Admin/ProductManager.css'
+import { showToast as notifyToast } from '../../components/Toast/Toast'
+import { showConfirm } from '../../components/ConfirmModal/ConfirmModal'
 
 const PRIORITIES = ['Cao', 'Trung bình', 'Thấp']
 const STATUSES = ['Mới', 'Đang xử lý', 'Đã xử lý', 'Từ chối']
@@ -86,8 +88,14 @@ function BugReportManager() {
     setModal({ open: false, mode: 'view', item: null })
   }
 
-  const handleDelete = (id) => {
-    if (!window.confirm('Xóa báo cáo lỗi này?')) return
+  const handleDelete = async (id) => {
+    const ok = await showConfirm({
+      title: 'Xóa báo cáo lỗi',
+      message: 'Bạn có chắc muốn xóa báo cáo lỗi này?',
+      confirmText: 'Xóa',
+      cancelText: 'Hủy',
+    })
+    if (!ok) return
     setData(prev => prev.filter(d => d.id !== id))
     showToast('Đã xóa báo cáo!')
   }
@@ -277,7 +285,7 @@ function BugForm({ item, onSave, onCancel, mode }) {
   const handleChange = (f, v) => setForm(prev => ({ ...prev, [f]: v }))
 
   return (
-    <form onSubmit={(e) => { e.preventDefault(); if (!form.title.trim()) { alert('Nhập tiêu đề!'); return }; onSave(form) }}>
+    <form onSubmit={(e) => { e.preventDefault(); if (!form.title.trim()) { notifyToast('Vui lòng nhập tiêu đề!', 'error'); return }; onSave(form) }}>
       <div className="pm-modal__body">
         <div className="pm-form-grid">
           <div className="pm-form__group"><label className="pm-form__label">Mã báo cáo</label><input className="pm-form__input" value={form.id} readOnly /></div>

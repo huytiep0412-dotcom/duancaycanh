@@ -6,12 +6,13 @@ import {
   FiLock, FiCamera, FiChevronLeft, FiCheckCircle, FiAlertCircle 
 } from 'react-icons/fi'
 import { useAuth } from '../../context/AuthContext'
+import { showToast } from '../../components/Toast/Toast'
 import './Profile.css'
 
 const API = `${API_ORIGIN}/api`
 
 function Profile() {
-  const { currentUser, login } = useAuth()
+  const { currentUser, token, login } = useAuth()
   const navigate = useNavigate()
   const [formData, setFormData] = useState({
     ho_ten: '',
@@ -40,7 +41,10 @@ function Profile() {
   const fetchProfile = async () => {
     setLoading(true)
     try {
-      const res = await fetch(`${API}/nguoi-dung/profile/${currentUser.id}`)
+      const authToken = token || sessionStorage.getItem('token') || ''
+      const res = await fetch(`${API}/nguoi-dung/profile/${currentUser.id}`, {
+        headers: authToken ? { Authorization: `Bearer ${authToken}` } : {},
+      })
       const data = await res.json()
       if (res.ok) {
         setFormData({
@@ -122,12 +126,16 @@ function Profile() {
         }
 
         setMessage({ type: 'success', text: 'Đã quét xong và tự động điền thông tin!' })
+        showToast('Đã quét xong và tự động điền thông tin CCCD!', 'success')
         setTimeout(() => setMessage({ type: '', text: '' }), 3000)
       } else {
-        setMessage({ type: 'error', text: data.message || 'Không thể đọc được CCCD.' })
+        const msg = data.message || 'Không thể đọc được CCCD.'
+        setMessage({ type: 'error', text: msg })
+        showToast(msg, 'error')
       }
-    } catch (err) {
+    } catch {
       setMessage({ type: 'error', text: 'Lỗi kết nối khi quét CCCD!' })
+      showToast('Lỗi kết nối khi quét CCCD!', 'error')
     } finally {
       setOcrLoading(false)
     }
@@ -149,22 +157,30 @@ function Profile() {
     }
 
     try {
+      const authToken = token || sessionStorage.getItem('token') || ''
       const res = await fetch(`${API}/nguoi-dung/profile/${currentUser.id}`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
+        },
         body: JSON.stringify(dataToSave)
       })
 
       if (res.ok) {
         setMessage({ type: 'success', text: 'Cập nhật thông tin thành công!' })
+        showToast('Cập nhật hồ sơ cá nhân thành công!', 'success')
         if (login) login({ ...currentUser, ...formData })
         setTimeout(() => setMessage({ type: '', text: '' }), 3000)
       } else {
         const errData = await res.json().catch(() => ({}))
-        setMessage({ type: 'error', text: errData.error || 'Lỗi từ phía máy chủ' })
+        const errMsg = errData.error || 'Lỗi từ phía máy chủ'
+        setMessage({ type: 'error', text: errMsg })
+        showToast(errMsg, 'error')
       }
     } catch (err) {
       setMessage({ type: 'error', text: `Lỗi kết nối: ${err.message}` })
+      showToast(`Lỗi kết nối: ${err.message}`, 'error')
     } finally {
       setSaving(false)
     }
@@ -180,7 +196,8 @@ function Profile() {
   useEffect(() => {
     fetch('https://provinces.open-api.vn/api/p/')
       .then(res => res.json())
-      .then(data => setProvinces(data))
+      .then(data => setProvinces(Array.isArray(data) ? data : []))
+      .catch(() => {})
   }, [])
 
   const handleProvinceChange = (val, type) => {
@@ -191,7 +208,8 @@ function Profile() {
     if (province) {
       fetch(`https://provinces.open-api.vn/api/p/${province.code}?depth=2`)
         .then(res => res.json())
-        .then(data => setDistricts(prev => ({ ...prev, [type]: data.districts })))
+        .then(data => setDistricts(prev => ({ ...prev, [type]: data.districts || [] })))
+        .catch(() => {})
     }
   }
 
@@ -204,7 +222,8 @@ function Profile() {
     if (district) {
       fetch(`https://provinces.open-api.vn/api/d/${district.code}?depth=2`)
         .then(res => res.json())
-        .then(data => setWards(prev => ({ ...prev, [type]: data.wards })))
+        .then(data => setWards(prev => ({ ...prev, [type]: data.wards || [] })))
+        .catch(() => {})
     }
   }
 

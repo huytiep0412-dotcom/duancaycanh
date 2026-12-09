@@ -1,73 +1,80 @@
 import { API_ORIGIN } from '../../config'
-import { useState } from 'react';
-import { FiStar } from 'react-icons/fi';
-import { useAuth } from '../../context/AuthContext';
-import './InteractiveStarRating.css';
+import { useState } from 'react'
+import { useNavigate, useLocation } from 'react-router-dom'
+import { FiStar } from 'react-icons/fi'
+import { useAuth } from '../../context/AuthContext'
+import { showToast } from '../Toast/Toast'
+import './InteractiveStarRating.css'
 
-const API_BASE = `${API_ORIGIN}/api`;
+const API_BASE = `${API_ORIGIN}/api`
 
 function InteractiveStarRating({ product }) {
-  const { currentUser } = useAuth();
-  
+  const { currentUser } = useAuth()
+  const navigate = useNavigate()
+  const location = useLocation()
+
   // Local state for immediate UI feedback
-  const [hoverRating, setHoverRating] = useState(0);
-  const [localRating, setLocalRating] = useState(product.diem_danh_gia_tb || 0);
-  const [localTotal, setLocalTotal] = useState(product.tong_luot_danh_gia || 0);
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [hoverRating, setHoverRating] = useState(0)
+  const [localRating, setLocalRating] = useState(product.diem_danh_gia_tb || 0)
+  const [localTotal, setLocalTotal] = useState(product.tong_luot_danh_gia || 0)
+  const [isSubmitting, setIsSubmitting] = useState(false)
 
   const handleRating = async (ratingValue) => {
     if (!currentUser) {
-      alert('Vui lòng đăng nhập để đánh giá sản phẩm!');
-      return;
+      showToast({
+        type: 'info',
+        title: 'Cần đăng nhập',
+        message: 'Vui lòng đăng nhập để đánh giá sản phẩm!',
+      })
+      navigate('/login', { state: { from: `${location.pathname}${location.search}` } })
+      return
     }
-    
-    if (isSubmitting) return;
 
-    setIsSubmitting(true);
+    if (isSubmitting) return
+
+    setIsSubmitting(true)
     try {
+      const token = sessionStorage.getItem('token')
+      const headers = { 'Content-Type': 'application/json' }
+      if (token) headers.Authorization = `Bearer ${token}`
+
       const response = await fetch(`${API_BASE}/danh-gia`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          // Backend hiện tại không bắt buộc JWT cho endpoint này nhưng ta vẫn nên tuân thủ UX
-        },
+        headers,
         body: JSON.stringify({
           id_san_pham: product.id,
           id_nguoi_dung: currentUser.id,
           so_sao: ratingValue,
-          noi_dung: '' // Đánh giá nhanh trên card không cần nội dung
-        })
-      });
+          noi_dung: '', // Đánh giá nhanh trên card không cần nội dung
+        }),
+      })
 
-      const data = await response.json();
-      
+      const data = await response.json()
+
       if (response.ok) {
-        // Cập nhật giao diện cục bộ (Tạm tính)
-        // Công thức tính trung bình mới = (tổng cũ + điểm mới) / (số lượng cũ + 1)
-        const newTotal = localTotal + 1;
-        const newRating = ((localRating * localTotal) + ratingValue) / newTotal;
-        
-        setLocalRating(newRating);
-        setLocalTotal(newTotal);
-        
-        alert('Cảm ơn bạn đã đánh giá!');
+        const newTotal = localTotal + 1
+        const newRating = (localRating * localTotal + ratingValue) / newTotal
+
+        setLocalRating(newRating)
+        setLocalTotal(newTotal)
+
+        showToast('Cảm ơn bạn đã đánh giá sản phẩm!', 'success')
       } else {
-        alert(data.error || data.message || 'Lỗi khi gửi đánh giá');
+        showToast(data.error || data.message || 'Lỗi khi gửi đánh giá', 'error')
       }
     } catch (error) {
-      console.error('Lỗi đánh giá:', error);
-      alert('Đã có lỗi xảy ra, vui lòng thử lại sau.');
+      console.error('Lỗi đánh giá:', error)
+      showToast('Đã có lỗi xảy ra, vui lòng thử lại sau.', 'error')
     } finally {
-      setIsSubmitting(false);
+      setIsSubmitting(false)
     }
-  };
+  }
 
-  // Giá trị hiển thị: ưu tiên hoverRating nếu đang hover, ngược lại là localRating
-  const displayRating = hoverRating > 0 ? hoverRating : localRating;
+  const displayRating = hoverRating > 0 ? hoverRating : localRating
 
   return (
     <div className="interactive-rating">
-      <div 
+      <div
         className="interactive-rating__stars"
         onMouseLeave={() => setHoverRating(0)}
       >
@@ -76,7 +83,7 @@ function InteractiveStarRating({ product }) {
             key={star}
             size={14}
             className={`interactive-rating__star ${star <= displayRating ? 'interactive-rating__star--filled' : ''}`}
-            fill={star <= displayRating ? "#ffc107" : "none"}
+            fill={star <= displayRating ? '#ffc107' : 'none'}
             onMouseEnter={() => setHoverRating(star)}
             onClick={() => handleRating(star)}
             style={{ cursor: isSubmitting ? 'wait' : 'pointer' }}
@@ -86,7 +93,7 @@ function InteractiveStarRating({ product }) {
       <span className="product-card__reviews">({localTotal})</span>
       <span className="product-card__sold">| Đã bán {product.da_ban || 0}</span>
     </div>
-  );
+  )
 }
 
-export default InteractiveStarRating;
+export default InteractiveStarRating

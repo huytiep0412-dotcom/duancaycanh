@@ -6,6 +6,8 @@ import {
   FiTrendingUp, FiTrendingDown
 } from 'react-icons/fi'
 import '../Admin/ProductManager.css'
+import { showToast as notifyToast } from '../../components/Toast/Toast'
+import { showConfirm } from '../../components/ConfirmModal/ConfirmModal'
 
 const API = API_ORIGIN
 const TYPES = ['Thu', 'Chi']
@@ -105,7 +107,13 @@ function FinanceManager() {
   }
 
   const handleDelete = async (id) => {
-    if (!window.confirm('Xóa giao dịch này?')) return
+    const ok = await showConfirm({
+      title: 'Xóa giao dịch',
+      message: 'Bạn có chắc muốn xóa giao dịch này?',
+      confirmText: 'Xóa',
+      cancelText: 'Hủy',
+    })
+    if (!ok) return
     try {
       await fetch(`${API}/api/thu-chi/${id}`, { method: 'DELETE' })
       showToast('Đã xóa giao dịch!')
@@ -236,7 +244,7 @@ function FinanceForm({ item, onSave, onCancel, mode }) {
   }
 
   return (
-    <form onSubmit={(e) => { e.preventDefault(); if (!form.description.trim()) { alert('Nhập mô tả!'); return }; onSave(form) }}>
+    <form onSubmit={(e) => { e.preventDefault(); if (!form.description.trim()) { notifyToast('Vui lòng nhập mô tả!', 'error'); return }; onSave(form) }}>
       <div className="pm-modal__body">
         <div className="pm-form-grid">
           <div className="pm-form__group"><label className="pm-form__label">Loại *</label>

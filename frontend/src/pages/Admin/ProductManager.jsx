@@ -8,6 +8,8 @@ import {
 } from 'react-icons/fi'
 import { PiPlantFill } from 'react-icons/pi'
 import './ProductManager.css'
+import { showToast as notifyToast } from '../../components/Toast/Toast'
+import { showConfirm } from '../../components/ConfirmModal/ConfirmModal'
 
 /* ─── Sample Data ─── */
 const PRODUCT_TYPES = ['Cây Trong Nhà', 'Cây Ngoài Trời', 'Sen Đá & Xương Rồng', 'Chăm Sóc Cây', 'Chậu & Bình Hoa', 'Hạt Giống & Củ']
@@ -290,7 +292,13 @@ function ProductManager() {
   }
 
   const handleDelete = async (id) => {
-    if (!window.confirm('Bạn có chắc muốn xóa sản phẩm này?')) return
+    const ok = await showConfirm({
+      title: 'Xóa sản phẩm',
+      message: 'Bạn có chắc muốn xóa sản phẩm này?',
+      confirmText: 'Xóa',
+      cancelText: 'Hủy',
+    })
+    if (!ok) return
     const product = products.find(p => p.ProductID === id)
     try {
       const res = await fetch(`${API}/api/san-pham/${product?._dbId || id}`, { method: 'DELETE' })
@@ -305,7 +313,13 @@ function ProductManager() {
 
   const handleDeleteSelected = async () => {
     if (!selectedIds.length) return
-    if (!window.confirm(`Bạn có chắc muốn xóa ${selectedIds.length} sản phẩm đã chọn?`)) return
+    const ok = await showConfirm({
+      title: 'Xóa nhiều sản phẩm',
+      message: `Bạn có chắc muốn xóa ${selectedIds.length} sản phẩm đã chọn?`,
+      confirmText: 'Xóa tất cả',
+      cancelText: 'Hủy',
+    })
+    if (!ok) return
     try {
       const toDelete = products.filter(p => selectedIds.includes(p.ProductID))
       await Promise.all(toDelete.map(p =>
@@ -841,7 +855,7 @@ function ProductForm({ product, onSave, onCancel, mode }) {
   const handleSubmit = (e) => {
     e.preventDefault()
     if (!form.ProductName.trim()) {
-      alert('Vui lòng nhập tên sản phẩm!')
+      notifyToast('Vui lòng nhập tên sản phẩm!', 'error')
       return
     }
     onSave({

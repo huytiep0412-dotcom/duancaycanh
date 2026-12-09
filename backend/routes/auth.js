@@ -6,7 +6,7 @@ const jwt     = require('jsonwebtoken')
 const { query } = require('../db')
 const { verifyToken, requireAdmin } = require('../middleware/authMiddleware')
 const { sendSecurityOtpEmail } = require('../utils/emailService')
-const { logAudit } = require('../utils/auditLogger')
+const { logAudit, getClientIp } = require('../utils/auditLogger')
 const {
   getJwtSecret,
   validateStrongPassword,
@@ -24,6 +24,94 @@ const {
 const SALT_ROUNDS = 10
 const JWT_EXPIRES = '24h'
 const ADMIN_ROLES = ['Admin', 'Admin Tổng']
+const CAPTCHA_THRESHOLD = 5
+const FAILED_ATTEMPT_WINDOW_MS = 15 * 60 * 1000
+
+// Theo dõi số lần đăng nhập sai theo email (tự hết hạn sau 15 phút)
+const failedLoginAttempts = new Map()
+
+function getLoginAttemptKey(email) {
+  return `email:${String(email || '').trim().toLowerCase()}`
+}
+
+function getFailedAttempts(key) {
+  const entry = failedLoginAttempts.get(key)
+  if (!entry) return 0
+  if (Date.now() > entry.expiresAt) {
+    failedLoginAttempts.delete(key)
+    return 0
+  }
+  return entry.count
+}
+
+function recordFailedAttempt(key) {
+  const now = Date.now()
+  const current = getFailedAttempts(key)
+  const nextCount = current + 1
+  failedLoginAttempts.set(key, {
+    count: nextCount,
+    expiresAt: now + FAILED_ATTEMPT_WINDOW_MS,
+  })
+  return nextCount
+}
+
+function clearFailedAttempts(key) {
+  failedLoginAttempts.delete(key)
+}
+
+async function verifyRecaptchaToken(token, remoteIp) {
+  const secretKey = (process.env.RECAPTCHA_SECRET_KEY || '').trim()
+  if (!secretKey) {
+    return {
+      ok: false,
+      notConfigured: true,
+      message: 'Hệ thống yêu cầu xác thực reCAPTCHA sau 5 lần nhập sai, nhưng máy chủ chưa cấu hình RECAPTCHA_SECRET_KEY!',
+    }
+  }
+
+  if (!token || typeof token !== 'string') {
+    return {
+      ok: false,
+      message: 'Bạn đã đăng nhập sai 5 lần. Vui lòng tích xác nhận "Tôi không phải người máy"!',
+    }
+  }
+
+  try {
+    const params = new URLSearchParams()
+    params.append('secret', secretKey)
+    params.append('response', token.trim())
+    if (remoteIp) params.append('remoteip', remoteIp)
+
+    const verifyRes = await fetch('https://www.google.com/recaptcha/api/siteverify', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: params.toString(),
+    })
+
+    if (!verifyRes.ok) {
+      return {
+        ok: false,
+        message: 'Không thể kết nối máy chủ xác thực reCAPTCHA. Vui lòng thử lại!',
+      }
+    }
+
+    const verifyData = await verifyRes.json()
+    if (!verifyData.success) {
+      return {
+        ok: false,
+        message: 'Xác thực reCAPTCHA không hợp lệ hoặc đã hết hạn. Vui lòng tích lại!',
+      }
+    }
+
+    return { ok: true }
+  } catch (err) {
+    console.error('[Auth/reCAPTCHA] Verify error:', err.message)
+    return {
+      ok: false,
+      message: 'Lỗi xác thực reCAPTCHA. Vui lòng thử lại!',
+    }
+  }
+}
 
 function buildAuthPayload(user, extra = {}) {
   const laAdmin = ADMIN_ROLES.includes(user.vai_tro)
@@ -131,16 +219,45 @@ router.post('/register', async (req, res) => {
 })
 
 // ─────────────────────────────────────────────────
-// POST /api/auth/login  – Đăng nhập chung (hỗ trợ MFA/2FA)
+// GET /api/auth/recaptcha-config  – Trả về Google reCAPTCHA v2 Site Key cho frontend
+// ─────────────────────────────────────────────────
+router.get('/recaptcha-config', (req, res) => {
+  const siteKey = (process.env.RECAPTCHA_SITE_KEY || '').trim()
+  const secretKey = (process.env.RECAPTCHA_SECRET_KEY || '').trim()
+  return res.json({
+    success: true,
+    enabled: Boolean(siteKey && secretKey),
+    siteKey,
+    threshold: CAPTCHA_THRESHOLD,
+  })
+})
+
+// ─────────────────────────────────────────────────
+// POST /api/auth/login  – Đăng nhập chung (hỗ trợ MFA/2FA + reCAPTCHA sau 5 lần sai)
 // ─────────────────────────────────────────────────
 router.post('/login', async (req, res) => {
-  const { email, mat_khau } = req.body
+  const { email, mat_khau, recaptchaToken } = req.body
 
   if (!email || !mat_khau) {
     return res.status(400).json({
       success: false,
       message: 'Vui lòng nhập email và mật khẩu!',
     })
+  }
+
+  const attemptKey = getLoginAttemptKey(email)
+  const currentFailures = getFailedAttempts(attemptKey)
+
+  if (currentFailures >= CAPTCHA_THRESHOLD) {
+    const captchaResult = await verifyRecaptchaToken(recaptchaToken, getClientIp(req))
+    if (!captchaResult.ok) {
+      return res.status(captchaResult.notConfigured ? 503 : 400).json({
+        success: false,
+        requiresCaptcha: true,
+        failedAttempts: currentFailures,
+        message: captchaResult.message,
+      })
+    }
   }
 
   try {
@@ -153,9 +270,17 @@ router.post('/login', async (req, res) => {
     )
 
     if (result.recordset.length === 0) {
+      const failedAttempts = recordFailedAttempt(attemptKey)
+      const requiresCaptcha = failedAttempts >= CAPTCHA_THRESHOLD
+      const remainingBeforeCaptcha = Math.max(0, CAPTCHA_THRESHOLD - failedAttempts)
       return res.status(401).json({
         success: false,
-        message: 'Email hoặc mật khẩu không đúng!',
+        requiresCaptcha,
+        failedAttempts,
+        remainingBeforeCaptcha,
+        message: requiresCaptcha
+          ? `Email hoặc mật khẩu không đúng! Bạn đã nhập sai ${failedAttempts} lần — vui lòng xác nhận "Tôi không phải người máy" cho lần thử tiếp theo.`
+          : 'Email hoặc mật khẩu không đúng!',
       })
     }
 
@@ -170,12 +295,23 @@ router.post('/login', async (req, res) => {
 
     const isMatch = await bcrypt.compare(mat_khau, user.mat_khau_hash)
     if (!isMatch) {
-      logAudit(req, 'DANG_NHAP_THAT_BAI', `NguoiDung#${user.id}`, { email }, user)
+      const failedAttempts = recordFailedAttempt(attemptKey)
+      const requiresCaptcha = failedAttempts >= CAPTCHA_THRESHOLD
+      const remainingBeforeCaptcha = Math.max(0, CAPTCHA_THRESHOLD - failedAttempts)
+      logAudit(req, 'DANG_NHAP_THAT_BAI', `NguoiDung#${user.id}`, { email, failedAttempts }, user)
       return res.status(401).json({
         success: false,
-        message: 'Email hoặc mật khẩu không đúng!',
+        requiresCaptcha,
+        failedAttempts,
+        remainingBeforeCaptcha,
+        message: requiresCaptcha
+          ? `Email hoặc mật khẩu không đúng! Bạn đã nhập sai ${failedAttempts} lần — vui lòng xác nhận "Tôi không phải người máy" cho lần thử tiếp theo.`
+          : 'Email hoặc mật khẩu không đúng!',
       })
     }
+
+    // Đăng nhập đúng mật khẩu -> reset bộ đếm nhập sai
+    clearFailedAttempts(attemptKey)
 
     // Nếu tài khoản đã bật MFA / 2FA -> yêu cầu bước xác thực mã OTP/TOTP
     if (user.two_factor_enabled) {
@@ -413,6 +549,7 @@ router.post('/google', async (req, res) => {
       })
     }
 
+    clearFailedAttempts(getLoginAttemptKey(user.email))
     logAudit(req, 'DANG_NHAP_THANH_CONG', `NguoiDung#${user.id}`, { method: 'google' }, user)
     return res.status(200).json(buildAuthPayload(user))
   } catch (err) {

@@ -11,3 +11,4 @@ database2
 *.log
 *.bak
 backups/
+backend/.env

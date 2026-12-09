@@ -18,14 +18,15 @@ router.post('/chat', async (req, res) => {
         s.gia_ban,
         d.ten_danh_muc,
         (
-          SELECT TOP 1 a.duong_dan_anh
+          SELECT a.duong_dan_anh
           FROM AnhSanPham a
           WHERE a.id_san_pham = s.id
           ORDER BY a.la_anh_chinh DESC, a.id ASC
+          LIMIT 1
         ) AS anh_bia
       FROM SanPham s 
       JOIN DanhMuc d ON s.id_danh_muc = d.id 
-      WHERE s.trang_thai NOT IN (N'Ẩn', N'Hết hàng')
+      WHERE s.trang_thai NOT IN ('Ẩn', 'Hết hàng')
     `);
 
     const allProducts = productsResult.recordset;

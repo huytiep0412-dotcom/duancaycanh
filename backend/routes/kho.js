@@ -26,7 +26,7 @@ router.patch('/:id', async (req, res) => {
   const { so_luong_kho } = req.body
   try {
     await query(`
-      UPDATE SanPham SET so_luong_kho=@so_luong_kho, ngay_nhap_cuoi=GETDATE() WHERE id=@id
+      UPDATE SanPham SET so_luong_kho=@so_luong_kho, ngay_nhap_cuoi=NOW() WHERE id=@id
     `, { so_luong_kho, id: req.params.id })
     res.json({ message: 'Cập nhật tồn kho thành công!' })
   } catch (err) {

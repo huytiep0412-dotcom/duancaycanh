@@ -14,7 +14,7 @@ router.get('/admin', verifyToken, requireAdmin, async (req, res) => {
         const ordersRes = await query(`
             SELECT id, ngay_dat, trang_thai_don_hang 
             FROM DonHang 
-            WHERE trang_thai_don_hang IN (N'Chờ xác nhận', N'Chờ thanh toán')
+            WHERE trang_thai_don_hang IN ('Chờ xác nhận', 'Chờ thanh toán')
             ORDER BY ngay_dat DESC
         `);
 
@@ -30,17 +30,18 @@ router.get('/admin', verifyToken, requireAdmin, async (req, res) => {
         const feedbackRes = await query(`
             SELECT id, ho_ten, ngay_gui 
             FROM PhanHoiKhachHang 
-            WHERE trang_thai = N'Chờ phản hồi' 
+            WHERE trang_thai = 'Chờ phản hồi' 
             ORDER BY ngay_gui DESC
         `);
 
         // 4. Quét Đánh giá sản phẩm mới nhất (Top 5 đánh giá mới nhất)
         const reviewsRes = await query(`
-            SELECT TOP 5 dg.id, dg.so_sao, nd.ho_ten, sp.ten_san_pham, dg.ngay_viet 
+            SELECT dg.id, dg.so_sao, nd.ho_ten, sp.ten_san_pham, dg.ngay_viet 
             FROM DanhGia dg
             INNER JOIN NguoiDung nd ON dg.id_nguoi_dung = nd.id
             INNER JOIN SanPham sp ON dg.id_san_pham = sp.id
             ORDER BY dg.ngay_viet DESC
+            LIMIT 5
         `);
 
         // --- MAP VÀ ĐỊNH DẠNG DỮ LIỆU ĐỒNG NHẤT ---

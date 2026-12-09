@@ -49,7 +49,6 @@ router.post('/register', async (req, res) => {
     // 4. Lưu user mới vào database
     const insertResult = await query(
       `INSERT INTO NguoiDung (email, mat_khau_hash, ho_ten, so_dien_thoai)
-       OUTPUT INSERTED.id, INSERTED.email, INSERTED.ho_ten, INSERTED.vai_tro
        VALUES (@email, @mat_khau_hash, @ho_ten, @so_dien_thoai)`,
       {
         email,
@@ -59,7 +58,11 @@ router.post('/register', async (req, res) => {
       }
     )
 
-    const newUser = insertResult.recordset[0]
+    const newUserRes = await query(
+      `SELECT id, email, ho_ten, vai_tro FROM NguoiDung WHERE id = @id`,
+      { id: insertResult.insertId }
+    )
+    const newUser = newUserRes.recordset[0]
 
     // 5. Tạo JWT token ngay sau khi đăng ký (tự động đăng nhập)
     const token = jwt.sign(

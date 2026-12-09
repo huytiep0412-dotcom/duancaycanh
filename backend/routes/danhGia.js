@@ -58,7 +58,7 @@ router.post('/', async (req, res) => {
     // Cập nhật điểm trung bình
     await query(`
       UPDATE SanPham SET
-        diem_danh_gia_tb = (SELECT AVG(CAST(so_sao AS FLOAT)) FROM DanhGia WHERE id_san_pham = @id),
+        diem_danh_gia_tb = (SELECT ROUND(AVG(so_sao), 2) FROM DanhGia WHERE id_san_pham = @id),
         tong_luot_danh_gia = (SELECT COUNT(*) FROM DanhGia WHERE id_san_pham = @id)
       WHERE id = @id
     `, { id: id_san_pham })

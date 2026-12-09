@@ -32,7 +32,7 @@ router.post('/', async (req, res) => {
         // 2. Lưu vào cơ sở dữ liệu (Bảng Phản hồi trải nghiệm người dùng)
         const sql = `
             INSERT INTO PhanHoiKhachHang (ho_ten, email, tin_nhan, so_sao, ngay_gui, trang_thai)
-            VALUES (@ho_ten, @email, @tin_nhan, @so_sao, GETUTCDATE(), N'Chờ phản hồi')
+            VALUES (@ho_ten, @email, @tin_nhan, @so_sao, UTC_TIMESTAMP(), 'Chờ phản hồi')
         `;
 
         await query(sql, { ho_ten, email, tin_nhan, so_sao: req.body.so_sao || 5 });
@@ -80,8 +80,8 @@ router.post('/:id/respond', verifyToken, requireAdmin, async (req, res) => {
         await query(`
             UPDATE PhanHoiKhachHang 
             SET phan_hoi_admin = @phan_hoi_admin, 
-                trang_thai = N'Đã phản hồi',
-                ngay_phan_hoi = GETUTCDATE()
+                trang_thai = 'Đã phản hồi',
+                ngay_phan_hoi = UTC_TIMESTAMP()
             WHERE id = @id
         `, { phan_hoi_admin, id });
 
@@ -94,7 +94,7 @@ router.post('/:id/respond', verifyToken, requireAdmin, async (req, res) => {
             if (user.recordset.length > 0) {
                 await query(`
                     INSERT INTO ThongBao (id_nguoi_dung, tieu_de, noi_dung, loai, ngay_tao)
-                    VALUES (@userId, N'Admin đã phản hồi', N'Chúng tôi đã trả lời tin nhắn của bạn. Click để xem chi tiết.', @loai, GETUTCDATE())
+                    VALUES (@userId, 'Admin đã phản hồi', 'Chúng tôi đã trả lời tin nhắn của bạn. Click để xem chi tiết.', @loai, UTC_TIMESTAMP())
                 `, { userId: user.recordset[0].id, loai: `PhanHoi:${id}` });
             }
         }
@@ -134,7 +134,7 @@ router.get('/feedback/:id', verifyToken, async (req, res) => {
  */
 router.get('/testimonials', async (req, res) => {
     try {
-        const result = await query('SELECT TOP 3 ho_ten, tin_nhan, so_sao, ngay_gui FROM PhanHoiKhachHang ORDER BY ngay_gui DESC');
+        const result = await query('SELECT ho_ten, tin_nhan, so_sao, ngay_gui FROM PhanHoiKhachHang ORDER BY ngay_gui DESC LIMIT 3');
         res.json({ success: true, data: result.recordset });
     } catch (error) {
         res.status(500).json({ success: false, message: error.message });

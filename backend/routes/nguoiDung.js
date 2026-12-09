@@ -9,7 +9,7 @@ router.get('/', async (req, res) => {
       SELECT 
         n.id, n.email, n.ho_ten, n.so_dien_thoai, n.vai_tro, n.dang_hoat_dong, n.ngay_tao,
         COUNT(d.id) AS so_don_hang,
-        ISNULL(SUM(d.tong_tien_hang), 0) AS tong_chi_tieu
+        IFNULL(SUM(d.tong_tien_hang), 0) AS tong_chi_tieu
       FROM NguoiDung n
       LEFT JOIN DonHang d ON d.id_nguoi_dung = n.id
       GROUP BY n.id, n.email, n.ho_ten, n.so_dien_thoai, n.vai_tro, n.dang_hoat_dong, n.ngay_tao
@@ -31,7 +31,7 @@ router.post('/dang-ky', async (req, res) => {
     `, { email, mat_khau_hash, ho_ten, so_dien_thoai: so_dien_thoai || null })
     res.status(201).json({ message: 'Đăng ký thành công!' })
   } catch (err) {
-    if (err.message.includes('UNIQUE')) return res.status(400).json({ error: 'Email đã tồn tại!' })
+    if (err.code === 'ER_DUP_ENTRY' || err.message.includes('Duplicate')) return res.status(400).json({ error: 'Email đã tồn tại!' })
     res.status(500).json({ error: 'Lỗi đăng ký' })
   }
 })
@@ -122,11 +122,10 @@ router.post('/addresses', async (req, res) => {
     try {
         const result = await query(`
             INSERT INTO DiaChiNguoiDung (user_id, ho_ten, so_dien_thoai, dia_chi, is_default)
-            OUTPUT INSERTED.*
             VALUES (@uId, @ho_ten, @so_dien_thoai, @dia_chi, 0)
         `, { uId, ho_ten, so_dien_thoai, dia_chi });
-        
-        res.status(201).json(result.recordset[0]);
+        const created = await query('SELECT * FROM DiaChiNguoiDung WHERE id = @id', { id: result.insertId });
+        res.status(201).json(created.recordset[0]);
     } catch (err) {
         res.status(500).json({ error: 'Lỗi lưu địa chỉ: ' + err.message });
     }

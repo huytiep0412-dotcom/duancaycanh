@@ -1,12 +1,12 @@
 const express = require('express')
 const router = express.Router()
-const { query, sql } = require('../db')
+const { query } = require('../db')
 
 // GET /api/san-pham - Lấy tất cả sản phẩm (bao gồm mọi trạng thái cho Admin)
 router.get('/', async (req, res) => {
   const { admin } = req.query // /api/san-pham?admin=1 để lấy cả ẩn/hết hàng
   try {
-    const whereClause = admin ? '' : `WHERE s.trang_thai NOT IN (N'Ẩn', N'Hết hàng')`
+    const whereClause = admin ? '' : `WHERE s.trang_thai NOT IN ('Ẩn', 'Hết hàng')`
     const result = await query(`
       SELECT 
         s.id, s.ten_san_pham, s.duong_dan_seo, s.ma_sku,
@@ -17,12 +17,12 @@ router.get('/', async (req, res) => {
         s.mo_ta, s.huong_dan_cham_soc,
         s.ngay_tao, s.ngay_cap_nhat,
         d.ten_danh_muc AS category,
-        (SELECT TOP 1 duong_dan_anh FROM AnhSanPham 
-         WHERE id_san_pham = s.id AND la_anh_chinh = 1) AS anh_bia,
-        (SELECT ISNULL(SUM(ct.so_luong), 0) 
+        (SELECT duong_dan_anh FROM AnhSanPham 
+         WHERE id_san_pham = s.id AND la_anh_chinh = 1 LIMIT 1) AS anh_bia,
+        (SELECT IFNULL(SUM(ct.so_luong), 0) 
          FROM ChiTietDonHang ct
          JOIN DonHang dh ON ct.id_don_hang = dh.id
-         WHERE ct.id_san_pham = s.id AND dh.trang_thai_don_hang = N'Đã giao') AS da_ban
+         WHERE ct.id_san_pham = s.id AND dh.trang_thai_don_hang = 'Đã giao') AS da_ban
       FROM SanPham s
       LEFT JOIN DanhMuc d ON s.id_danh_muc = d.id
       ${whereClause}
@@ -39,13 +39,14 @@ router.get('/', async (req, res) => {
 router.get('/top-rated', async (req, res) => {
   try {
     const result = await query(`
-      SELECT TOP 2
+      SELECT
         s.id, s.ten_san_pham, s.duong_dan_seo, s.gia_ban, s.diem_danh_gia_tb,
-        (SELECT TOP 1 duong_dan_anh FROM AnhSanPham 
-         WHERE id_san_pham = s.id AND la_anh_chinh = 1) AS anh_bia
+        (SELECT duong_dan_anh FROM AnhSanPham 
+         WHERE id_san_pham = s.id AND la_anh_chinh = 1 LIMIT 1) AS anh_bia
       FROM SanPham s
-      WHERE s.trang_thai NOT IN (N'Ẩn', N'Hết hàng')
+      WHERE s.trang_thai NOT IN ('Ẩn', 'Hết hàng')
       ORDER BY s.diem_danh_gia_tb DESC, s.tong_luot_danh_gia DESC
+      LIMIT 2
     `)
     res.json(result.recordset)
   } catch (err) {
@@ -167,13 +168,14 @@ router.get('/search', async (req, res) => {
     // Nếu không có từ khoá, trả về gợi ý sản phẩm hot/mới nhất làm Trending
     if (!q || q.trim() === '') {
       const trending = await query(`
-        SELECT TOP 8 s.id, s.ten_san_pham, s.gia_ban, s.gia_cu, s.duong_dan_seo,
+        SELECT s.id, s.ten_san_pham, s.gia_ban, s.gia_cu, s.duong_dan_seo,
           d.ten_danh_muc AS category,
-          (SELECT TOP 1 duong_dan_anh FROM AnhSanPham WHERE id_san_pham = s.id AND la_anh_chinh = 1) AS anh_bia
+          (SELECT duong_dan_anh FROM AnhSanPham WHERE id_san_pham = s.id AND la_anh_chinh = 1 LIMIT 1) AS anh_bia
         FROM SanPham s 
         LEFT JOIN DanhMuc d ON s.id_danh_muc = d.id
-        WHERE s.trang_thai NOT IN (N'Ẩn') 
+        WHERE s.trang_thai NOT IN ('Ẩn') 
         ORDER BY s.diem_danh_gia_tb DESC, s.id DESC
+        LIMIT 8
       `);
       
       const formattedTrending = trending.recordset.map(p => ({
@@ -187,13 +189,14 @@ router.get('/search', async (req, res) => {
     
     // Bước 1: Thử truy vấn tối ưu từ Database bằng LIKE
     const result = await query(`
-      SELECT TOP 100 s.id, s.ten_san_pham, s.gia_ban, s.gia_cu, s.duong_dan_seo,
+      SELECT s.id, s.ten_san_pham, s.gia_ban, s.gia_cu, s.duong_dan_seo,
         d.ten_danh_muc AS category,
-        (SELECT TOP 1 duong_dan_anh FROM AnhSanPham WHERE id_san_pham = s.id AND la_anh_chinh = 1) AS anh_bia
+        (SELECT duong_dan_anh FROM AnhSanPham WHERE id_san_pham = s.id AND la_anh_chinh = 1 LIMIT 1) AS anh_bia
       FROM SanPham s
       LEFT JOIN DanhMuc d ON s.id_danh_muc = d.id
-      WHERE s.trang_thai NOT IN (N'Ẩn')
+      WHERE s.trang_thai NOT IN ('Ẩn')
         AND (s.ten_san_pham LIKE @likeQ OR d.ten_danh_muc LIKE @likeQ OR s.ma_sku LIKE @likeQ)
+      LIMIT 100
     `, { likeQ: `%${cleanQ}%` });
     
     let dbProducts = result.recordset;
@@ -202,12 +205,13 @@ router.get('/search', async (req, res) => {
     // để so khớp Fuzzy bằng Levenshtein (hỗ trợ trường hợp người dùng gõ sai chính tả trầm trọng)
     if (dbProducts.length < 6) {
       const fallbackResult = await query(`
-        SELECT TOP 200 s.id, s.ten_san_pham, s.gia_ban, s.gia_cu, s.duong_dan_seo,
+        SELECT s.id, s.ten_san_pham, s.gia_ban, s.gia_cu, s.duong_dan_seo,
           d.ten_danh_muc AS category,
-          (SELECT TOP 1 duong_dan_anh FROM AnhSanPham WHERE id_san_pham = s.id AND la_anh_chinh = 1) AS anh_bia
+          (SELECT duong_dan_anh FROM AnhSanPham WHERE id_san_pham = s.id AND la_anh_chinh = 1 LIMIT 1) AS anh_bia
         FROM SanPham s
         LEFT JOIN DanhMuc d ON s.id_danh_muc = d.id
-        WHERE s.trang_thai NOT IN (N'Ẩn')
+        WHERE s.trang_thai NOT IN ('Ẩn')
+        LIMIT 200
       `);
       
       const existingIds = new Set(dbProducts.map(p => p.id));
@@ -244,7 +248,7 @@ router.get('/:id', async (req, res) => {
   try {
     const result = await query(`
       SELECT s.*, d.ten_danh_muc AS category,
-        (SELECT TOP 1 duong_dan_anh FROM AnhSanPham WHERE id_san_pham = s.id AND la_anh_chinh = 1) AS anh_bia
+        (SELECT duong_dan_anh FROM AnhSanPham WHERE id_san_pham = s.id AND la_anh_chinh = 1 LIMIT 1) AS anh_bia
       FROM SanPham s
       LEFT JOIN DanhMuc d ON s.id_danh_muc = d.id
       WHERE s.id = @id
@@ -288,12 +292,11 @@ router.post('/', async (req, res) => {
          gia_ban, gia_cu, gia_nhap,
          chat_lieu_chau, don_vi, nhan_san_pham,
          so_luong_kho, so_luong_toi_thieu, mo_ta, trang_thai)
-      OUTPUT INSERTED.id
       VALUES 
         (@ten_san_pham, @slug, @sku, @id_danh_muc,
          @gia_ban, @gia_cu, @gia_nhap,
          @chat_lieu_chau, @don_vi, @nhan_san_pham,
-         @so_luong_kho, @so_luong_toi_thieu, @mo_ta, N'Đang bán')
+         @so_luong_kho, @so_luong_toi_thieu, @mo_ta, 'Đang bán')
     `, {
       ten_san_pham,
       slug,
@@ -310,7 +313,7 @@ router.post('/', async (req, res) => {
       mo_ta: mo_ta || '',
     })
 
-    const newId = result.recordset[0].id
+    const newId = result.insertId
 
     // Nếu có ảnh bìa → INSERT vào AnhSanPham
     if (anh_bia) {
@@ -340,18 +343,18 @@ router.put('/:id', async (req, res) => {
   try {
     await query(`
       UPDATE SanPham SET
-        ten_san_pham     = ISNULL(@ten_san_pham, ten_san_pham),
-        gia_ban          = ISNULL(@gia_ban, gia_ban),
+        ten_san_pham     = IFNULL(@ten_san_pham, ten_san_pham),
+        gia_ban          = IFNULL(@gia_ban, gia_ban),
         gia_cu           = @gia_cu,
-        gia_nhap         = ISNULL(@gia_nhap, gia_nhap),
-        so_luong_kho     = ISNULL(@so_luong_kho, so_luong_kho),
-        so_luong_toi_thieu = ISNULL(@so_luong_toi_thieu, so_luong_toi_thieu),
-        trang_thai       = ISNULL(@trang_thai, trang_thai),
+        gia_nhap         = IFNULL(@gia_nhap, gia_nhap),
+        so_luong_kho     = IFNULL(@so_luong_kho, so_luong_kho),
+        so_luong_toi_thieu = IFNULL(@so_luong_toi_thieu, so_luong_toi_thieu),
+        trang_thai       = IFNULL(@trang_thai, trang_thai),
         nhan_san_pham    = @nhan_san_pham,
-        chat_lieu_chau   = ISNULL(@chat_lieu_chau, chat_lieu_chau),
-        don_vi           = ISNULL(@don_vi, don_vi),
-        mo_ta            = ISNULL(@mo_ta, mo_ta),
-        ngay_cap_nhat    = GETDATE()
+        chat_lieu_chau   = IFNULL(@chat_lieu_chau, chat_lieu_chau),
+        don_vi           = IFNULL(@don_vi, don_vi),
+        mo_ta            = IFNULL(@mo_ta, mo_ta),
+        ngay_cap_nhat    = NOW()
       WHERE id = @id
     `, {
       ten_san_pham: ten_san_pham || null,
@@ -374,12 +377,21 @@ router.put('/:id', async (req, res) => {
       await query(`
         UPDATE AnhSanPham SET la_anh_chinh = 0 WHERE id_san_pham = @id
       `, { id: req.params.id })
-      await query(`
-        IF EXISTS (SELECT 1 FROM AnhSanPham WHERE id_san_pham = @id AND duong_dan_anh = @url)
-          UPDATE AnhSanPham SET la_anh_chinh = 1 WHERE id_san_pham = @id AND duong_dan_anh = @url
-        ELSE
-          INSERT INTO AnhSanPham (id_san_pham, duong_dan_anh, la_anh_chinh) VALUES (@id, @url, 1)
-      `, { id: req.params.id, url: anh_bia })
+      const existingImg = await query(
+        `SELECT id FROM AnhSanPham WHERE id_san_pham = @id AND duong_dan_anh = @url LIMIT 1`,
+        { id: req.params.id, url: anh_bia }
+      )
+      if (existingImg.recordset.length > 0) {
+        await query(
+          `UPDATE AnhSanPham SET la_anh_chinh = 1 WHERE id = @imgId`,
+          { imgId: existingImg.recordset[0].id }
+        )
+      } else {
+        await query(
+          `INSERT INTO AnhSanPham (id_san_pham, duong_dan_anh, la_anh_chinh) VALUES (@id, @url, 1)`,
+          { id: req.params.id, url: anh_bia }
+        )
+      }
     }
 
     res.json({ message: 'Cập nhật thành công!' })

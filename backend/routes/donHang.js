@@ -1,6 +1,6 @@
 const express = require('express')
 const router = express.Router()
-const { sql, getPool, query } = require('../db')
+const { getPool, query } = require('../db')
 const { verifyToken } = require('../middleware/authMiddleware')
 const { sendOrderConfirmationEmail } = require('../utils/emailService')
 const { PayOS } = require("@payos/node");
@@ -34,7 +34,7 @@ router.get('/', async (req, res) => {
         n.email,
         n.so_dien_thoai,
         (
-          SELECT STRING_AGG(s.ten_san_pham, ', ')
+          SELECT GROUP_CONCAT(s.ten_san_pham SEPARATOR ', ')
           FROM ChiTietDonHang c
           INNER JOIN SanPham s ON c.id_san_pham = s.id
           WHERE c.id_don_hang = d.id
@@ -87,49 +87,50 @@ router.post('/checkout', verifyToken, async (req, res) => {
   }
 
   const pool = await getPool()
-  const transaction = new sql.Transaction(pool)
+  const conn = await pool.getConnection()
+  let transactionActive = false
 
   try {
-    await transaction.begin()
-
-    const orderRequest = new sql.Request(transaction)
-    orderRequest.input('userId', sql.Int, userId)
-    orderRequest.input('totalAmount', sql.Decimal(18, 2), totalAmount)
-    orderRequest.input('address', sql.NVarChar(500), dia_chi)
-    orderRequest.input('paymentMethod', sql.NVarChar(50), phuong_thuc_thanh_toan || 'COD')
+    await conn.beginTransaction()
+    transactionActive = true
 
     // Nếu là chuyển khoản thì để 'Chờ thanh toán', nếu là COD thì để 'Chờ xác nhận'
-    const initialStatus = phuong_thuc_thanh_toan === 'Chuyển khoản' ? 'Chờ thanh toán' : 'Chờ xác nhận';
-    orderRequest.input('status', sql.NVarChar(50), initialStatus);
+    const initialStatus = phuong_thuc_thanh_toan === 'Chuyển khoản' ? 'Chờ thanh toán' : 'Chờ xác nhận'
 
-    const orderResult = await orderRequest.query(`
+    const orderResult = await query(`
       INSERT INTO DonHang (id_nguoi_dung, tong_tien_hang, dia_chi_giao_hang, phuong_thuc_thanh_toan, trang_thai_don_hang, ngay_dat)
-      OUTPUT INSERTED.id
-      VALUES (@userId, @totalAmount, @address, @paymentMethod, @status, GETUTCDATE())
-    `);
+      VALUES (@userId, @totalAmount, @address, @paymentMethod, @status, UTC_TIMESTAMP())
+    `, {
+      userId,
+      totalAmount: Number(totalAmount),
+      address: dia_chi,
+      paymentMethod: phuong_thuc_thanh_toan || 'COD',
+      status: initialStatus,
+    }, conn)
 
-    const orderId = orderResult.recordset[0].id;
+    const orderId = orderResult.insertId
 
     for (const item of cartItems) {
-      // ── Kiểm tra & trừ tồn kho (dùng WITH (UPDLOCK) để tránh race condition) ──
-      const stockRequest = new sql.Request(transaction)
-      stockRequest.input('productId', sql.Int, item.id)
-      stockRequest.input('quantity', sql.Int, item.quantity)
-
-      const stockResult = await stockRequest.query(`
+      // ── Kiểm tra & trừ tồn kho (dùng FOR UPDATE trong InnoDB transaction để tránh race condition) ──
+      const stockResult = await query(`
         SELECT ten_san_pham, so_luong_kho
-        FROM SanPham WITH (UPDLOCK)
+        FROM SanPham
         WHERE id = @productId
-      `)
+        FOR UPDATE
+      `, { productId: item.id }, conn)
 
       if (stockResult.recordset.length === 0) {
-        await transaction.rollback()
+        await conn.rollback()
+        transactionActive = false
+        conn.release()
         return res.status(400).json({ success: false, message: `Sản phẩm ID ${item.id} không tồn tại!` })
       }
 
       const { ten_san_pham, so_luong_kho } = stockResult.recordset[0]
       if (so_luong_kho < item.quantity) {
-        await transaction.rollback()
+        await conn.rollback()
+        transactionActive = false
+        conn.release()
         return res.status(400).json({
           success: false,
           message: `Sản phẩm "${ten_san_pham}" không đủ hàng! Tồn kho: ${so_luong_kho}, bạn đặt: ${item.quantity}.`
@@ -137,27 +138,25 @@ router.post('/checkout', verifyToken, async (req, res) => {
       }
 
       // Trừ tồn kho
-      const deductRequest = new sql.Request(transaction)
-      deductRequest.input('productId', sql.Int, item.id)
-      deductRequest.input('quantity', sql.Int, item.quantity)
-      await deductRequest.query(`
+      await query(`
         UPDATE SanPham SET so_luong_kho = so_luong_kho - @quantity WHERE id = @productId
-      `)
+      `, { productId: item.id, quantity: item.quantity }, conn)
 
       // Insert chi tiết đơn hàng
-      const itemRequest = new sql.Request(transaction)
-      itemRequest.input('orderId', sql.Int, orderId)
-      itemRequest.input('productId', sql.Int, item.id)
-      itemRequest.input('quantity', sql.Int, item.quantity)
-      itemRequest.input('price', sql.Decimal(18, 2), item.gia_ban)
-
-      await itemRequest.query(`
+      await query(`
         INSERT INTO ChiTietDonHang (id_don_hang, id_san_pham, so_luong, gia_don_vi)
         VALUES (@orderId, @productId, @quantity, @price)
-      `)
+      `, {
+        orderId,
+        productId: item.id,
+        quantity: item.quantity,
+        price: Number(item.gia_ban),
+      }, conn)
     }
 
-    await transaction.commit()
+    await conn.commit()
+    transactionActive = false
+    conn.release()
 
     // --- GỬI GMAIL XÁC NHẬN ĐƠN HÀNG & NGÀY DỰ KIẾN GIAO HÀNG ---
     let emailResult = null
@@ -202,7 +201,7 @@ router.post('/checkout', verifyToken, async (req, res) => {
         : `Đơn hàng #${orderId} của bạn đã được đặt thành công. Phương thức: ${phuong_thuc_thanh_toan || 'COD'}.${ngayDuKienText}`
       await query(`
         INSERT INTO ThongBao (id_nguoi_dung, tieu_de, noi_dung, loai, ngay_tao)
-        VALUES (@userId, @tieuDe, @noiDung, 'DonHang', GETUTCDATE())
+        VALUES (@userId, @tieuDe, @noiDung, 'DonHang', UTC_TIMESTAMP())
       `, { userId, tieuDe, noiDung: noiDungCheckout })
     } catch (notifErr) {
       console.error('Lỗi tạo thông báo checkout:', notifErr)
@@ -215,7 +214,7 @@ router.post('/checkout', verifyToken, async (req, res) => {
         const moTaThu = `Đơn hàng #${orderId} - ${cartItems.map(i => i.ten_san_pham).join(', ')}`
         await query(`
           INSERT INTO ThuChi (ma_giao_dich, loai, danh_muc, mo_ta, so_tien, ngay_giao_dich)
-          VALUES (@ma, N'Thu', N'Bán hàng', @moTa, @soTien, CAST(GETUTCDATE() AS DATE))
+          VALUES (@ma, 'Thu', 'Bán hàng', @moTa, @soTien, UTC_DATE())
         `, { ma: maThu, moTa: moTaThu, soTien: totalAmount })
       } catch (thuChiErr) {
         console.error('Lỗi ghi thu chi COD:', thuChiErr)
@@ -285,7 +284,10 @@ router.post('/checkout', verifyToken, async (req, res) => {
     })
 
   } catch (err) {
-    if (transaction) await transaction.rollback()
+    if (transactionActive) {
+      try { await conn.rollback() } catch {}
+    }
+    try { conn.release() } catch {}
     console.error('[Checkout Error]:', err.message)
     res.status(500).json({
       success: false,
@@ -321,7 +323,7 @@ router.put('/:id/status', async (req, res) => {
         const noiDungStatus = `Đơn hàng #${id} của bạn đã được cập nhật sang trạng thái: "${status}".`
         await query(`
           INSERT INTO ThongBao (id_nguoi_dung, tieu_de, noi_dung, loai, ngay_tao)
-          VALUES (@userId, @tieuDe, @noiDung, 'DonHang', GETUTCDATE())
+          VALUES (@userId, @tieuDe, @noiDung, 'DonHang', UTC_TIMESTAMP())
         `, { userId, tieuDe: tieuDeStatus, noiDung: noiDungStatus })
       }
     } catch (notifErr) {
@@ -341,8 +343,8 @@ router.get('/vouchers', async (req, res) => {
   try {
     const result = await query(`
       SELECT * FROM Vouchers 
-      WHERE ngay_bat_dau <= GETDATE() 
-      AND ngay_ket_thuc >= GETDATE()
+      WHERE ngay_bat_dau <= NOW() 
+      AND ngay_ket_thuc >= NOW()
       AND trang_thai = 1
       AND so_luong > 0
       ORDER BY gia_tri DESC
@@ -364,7 +366,7 @@ router.get('/checkout-data', async (req, res) => {
     )
     const voucherRes = await query(`
       SELECT * FROM Vouchers 
-      WHERE ngay_het_han > GETDATE() OR ngay_ket_thuc > GETDATE()
+      WHERE ngay_ket_thuc > NOW()
     `).catch(() => ({ recordset: [] }))
 
     res.json({
@@ -386,8 +388,8 @@ router.get('/check-voucher', async (req, res) => {
         const result = await query(`
             SELECT * FROM Vouchers 
             WHERE ma_voucher = @code 
-            AND ngay_bat_dau <= GETDATE() 
-            AND ngay_ket_thuc >= GETDATE()
+            AND ngay_bat_dau <= NOW() 
+            AND ngay_ket_thuc >= NOW()
             AND trang_thai = 1
         `, { code });
 
@@ -416,10 +418,10 @@ router.get('/check-voucher', async (req, res) => {
 // [NEW] GET /api/don-hang/bank-info - Lấy thông tin tài khoản ngân hàng Mặc định của Admin
 router.get('/bank-info', async (req, res) => {
   try {
-    const result = await query('SELECT TOP 1 * FROM TaiKhoanThuHuong WHERE is_mac_dinh = 1 AND trang_thai = 1');
+    const result = await query('SELECT * FROM TaiKhoanThuHuong WHERE is_mac_dinh = 1 AND trang_thai = 1 LIMIT 1');
     if (result.recordset.length === 0) {
       // Nếu không có cái nào mặc định, lấy đại cái nào đang bật
-      const fallback = await query('SELECT TOP 1 * FROM TaiKhoanThuHuong WHERE trang_thai = 1');
+      const fallback = await query('SELECT * FROM TaiKhoanThuHuong WHERE trang_thai = 1 LIMIT 1');
       if (fallback.recordset.length === 0) {
         return res.status(404).json({ error: 'Chưa cấu hình tài khoản thụ hưởng' });
       }
@@ -456,9 +458,9 @@ router.get('/status/:id', async (req, res) => {
           console.log(`💰 Xác nhận thanh toán THÀNH CÔNG cho đơn #${id}. Đang cập nhật DB...`);
           await query(
             `UPDATE DonHang SET 
-              trang_thai_don_hang = N'Chờ xác nhận', 
+              trang_thai_don_hang = 'Chờ xác nhận', 
               PaymentStatus = 'Paid', 
-              PaymentDate = GETUTCDATE() 
+              PaymentDate = UTC_TIMESTAMP() 
              WHERE id = @id`, 
             { id }
           );
@@ -472,13 +474,13 @@ router.get('/status/:id', async (req, res) => {
               const tongTien = orderInfo.recordset[0].tong_tien_hang
               await query(`
                 INSERT INTO ThongBao (id_nguoi_dung, tieu_de, noi_dung, loai, ngay_tao)
-                VALUES (@uid, N'Đặt hàng thành công', @msg, 'DonHang', GETUTCDATE())
+                VALUES (@uid, 'Đặt hàng thành công', @msg, 'DonHang', UTC_TIMESTAMP())
               `, { uid, msg: `Thanh toán đơn hàng #${id} đã được xác nhận. Chúng tôi sẽ xử lý và giao hàng sớm nhất!` })
               // Ghi thu vào ThuChi khi CK xác nhận qua polling
               const maThu = 'TN' + String(Date.now()).slice(-6) + id
               await query(`
                 INSERT INTO ThuChi (ma_giao_dich, loai, danh_muc, mo_ta, so_tien, ngay_giao_dich)
-                VALUES (@ma, N'Thu', N'Bán hàng', @moTa, @soTien, CAST(GETUTCDATE() AS DATE))
+                VALUES (@ma, 'Thu', 'Bán hàng', @moTa, @soTien, UTC_DATE())
               `, { ma: maThu, moTa: `Đơn hàng #${id} (Chuyển khoản)`, soTien: tongTien })
             }
           } catch (nErr) { console.error('Lỗi thông báo thanh toán:', nErr) }
@@ -563,9 +565,9 @@ router.post('/payment-webhook', async (req, res) => {
 
       await query(
         `UPDATE DonHang SET 
-          trang_thai_don_hang = N'Chờ xác nhận', 
+          trang_thai_don_hang = 'Chờ xác nhận', 
           PaymentStatus = 'Paid', 
-          PaymentDate = GETUTCDATE() 
+          PaymentDate = UTC_TIMESTAMP() 
          WHERE PayOSOrderCode = @payosOrderCode`, 
         { payosOrderCode }
       );
@@ -579,13 +581,13 @@ router.post('/payment-webhook', async (req, res) => {
           const { id: oid, id_nguoi_dung: uid, tong_tien_hang: tongTien } = orderInfo.recordset[0]
           await query(`
             INSERT INTO ThongBao (id_nguoi_dung, tieu_de, noi_dung, loai, ngay_tao)
-            VALUES (@uid, N'Đặt hàng thành công', @msg, 'DonHang', GETUTCDATE())
+            VALUES (@uid, 'Đặt hàng thành công', @msg, 'DonHang', UTC_TIMESTAMP())
           `, { uid, msg: `Thanh toán đơn hàng #${oid} đã được xác nhận. Chúng tôi sẽ xử lý và giao hàng sớm nhất!` })
           // Ghi thu vào ThuChi khi webhook xác nhận
           const maThu = 'TN' + String(Date.now()).slice(-6) + oid
           await query(`
             INSERT INTO ThuChi (ma_giao_dich, loai, danh_muc, mo_ta, so_tien, ngay_giao_dich)
-            VALUES (@ma, N'Thu', N'Bán hàng', @moTa, @soTien, CAST(GETUTCDATE() AS DATE))
+            VALUES (@ma, 'Thu', 'Bán hàng', @moTa, @soTien, UTC_DATE())
           `, { ma: maThu, moTa: `Đơn hàng #${oid} (Chuyển khoản)`, soTien: tongTien })
         }
       } catch (nErr) { console.error('Lỗi thông báo webhook:', nErr) }
@@ -601,7 +603,7 @@ router.post('/payment-webhook', async (req, res) => {
 router.post('/payment-failed/:id', async (req, res) => {
   const { id } = req.params;
   try {
-    await query("UPDATE DonHang SET trang_thai_don_hang = N'Thanh toán thất bại', PaymentStatus = 'Failed' WHERE id = @id", { id });
+    await query("UPDATE DonHang SET trang_thai_don_hang = 'Thanh toán thất bại', PaymentStatus = 'Failed' WHERE id = @id", { id });
     res.json({ message: 'Đã cập nhật trạng thái thanh toán thất bại' });
   } catch (err) {
     res.status(500).json({ error: 'Lỗi cập nhật trạng thái thất bại' });

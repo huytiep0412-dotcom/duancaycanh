@@ -29,7 +29,6 @@ router.post('/', async (req, res) => {
     const ma = prefix + String(Date.now()).slice(-6) + Math.random().toString(36).slice(-2).toUpperCase()
     const result = await query(`
       INSERT INTO ThuChi (ma_giao_dich, loai, danh_muc, mo_ta, so_tien, ngay_giao_dich, ghi_chu)
-      OUTPUT INSERTED.*
       VALUES (@ma, @loai, @danh_muc, @mo_ta, @so_tien, @ngay, @ghi_chu)
     `, {
       ma,
@@ -40,7 +39,8 @@ router.post('/', async (req, res) => {
       ngay: ngay_giao_dich || new Date().toISOString().split('T')[0],
       ghi_chu: ghi_chu || ''
     })
-    res.status(201).json(result.recordset[0])
+    const created = await query('SELECT * FROM ThuChi WHERE id = @id', { id: result.insertId })
+    res.status(201).json(created.recordset[0])
   } catch (err) {
     console.error('Lỗi thêm thu chi:', err)
     res.status(500).json({ error: 'Lỗi thêm giao dịch' })

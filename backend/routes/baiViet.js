@@ -12,7 +12,7 @@ router.get('/', async (req, res) => {
       FROM BaiViet bv
       LEFT JOIN DanhMucBlog dB ON bv.id_danh_muc = dB.id
       LEFT JOIN NguoiDung n ON bv.id_tac_gia = n.id
-      WHERE bv.trang_thai = N'Đã xuất bản'
+      WHERE bv.trang_thai = 'Đã xuất bản'
       ORDER BY bv.ngay_tao DESC
     `)
     res.json(result.recordset)
@@ -57,7 +57,7 @@ router.put('/:id', async (req, res) => {
   try {
     await query(`
       UPDATE BaiViet SET tieu_de=@tieu_de, tom_tat=@tom_tat, noi_dung=@noi_dung, 
-        anh_bia=@anh_bia, trang_thai=@trang_thai, ngay_cap_nhat=GETDATE()
+        anh_bia=@anh_bia, trang_thai=@trang_thai, ngay_cap_nhat=NOW()
       WHERE id=@id
     `, { tieu_de, tom_tat, noi_dung, anh_bia, trang_thai, id: req.params.id })
     res.json({ message: 'Cập nhật bài viết thành công!' })

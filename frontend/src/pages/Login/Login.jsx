@@ -1,10 +1,51 @@
 import { API_ORIGIN } from '../../config'
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { FiEye, FiEyeOff, FiMail, FiLock } from 'react-icons/fi'
 import { useAuth } from '../../context/AuthContext'
 import { showToast } from '../../components/Toast/Toast'
 import './Auth.css'
+
+const ENV_GOOGLE_CLIENT_ID = (import.meta.env.VITE_GOOGLE_CLIENT_ID || '').trim()
+
+function loadGoogleIdentityScript() {
+  return new Promise((resolve, reject) => {
+    if (window.google?.accounts?.oauth2) {
+      resolve(window.google)
+      return
+    }
+
+    const existingScript = document.querySelector('script[src="https://accounts.google.com/gsi/client"]')
+    if (existingScript) {
+      let attempts = 0
+      const timer = setInterval(() => {
+        attempts += 1
+        if (window.google?.accounts?.oauth2) {
+          clearInterval(timer)
+          resolve(window.google)
+        } else if (attempts >= 50) {
+          clearInterval(timer)
+          reject(new Error('Không thể tải Google Identity Services. Vui lòng thử lại!'))
+        }
+      }, 100)
+      return
+    }
+
+    const script = document.createElement('script')
+    script.src = 'https://accounts.google.com/gsi/client'
+    script.async = true
+    script.defer = true
+    script.onload = () => {
+      if (window.google?.accounts?.oauth2) {
+        resolve(window.google)
+      } else {
+        reject(new Error('Google Identity Services không khả dụng trên trình duyệt này!'))
+      }
+    }
+    script.onerror = () => reject(new Error('Không thể kết nối đến dịch vụ đăng nhập Google!'))
+    document.head.appendChild(script)
+  })
+}
 
 function Login() {
   const navigate = useNavigate()
@@ -15,11 +56,29 @@ function Login() {
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading] = useState(false)
+  const [googleLoading, setGoogleLoading] = useState(false)
+  const [googleClientId, setGoogleClientId] = useState(ENV_GOOGLE_CLIENT_ID)
   const [error, setError] = useState(null)
   const [twoFactorStep, setTwoFactorStep] = useState(false)
   const [twoFactorMethod, setTwoFactorMethod] = useState('totp')
   const [tempToken, setTempToken] = useState('')
   const [otp, setOtp] = useState('')
+
+  useEffect(() => {
+    if (ENV_GOOGLE_CLIENT_ID) return
+    let active = true
+    fetch(`${API_ORIGIN}/api/auth/google-config`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (active && data?.clientId) {
+          setGoogleClientId(data.clientId)
+        }
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [])
 
   const completeLogin = (data) => {
     login({ ...data.user, token: data.token })
@@ -110,6 +169,80 @@ function Login() {
       setError(err.message)
     } finally {
       setLoading(false)
+    }
+  }
+
+  const handleGoogleLogin = async () => {
+    setError(null)
+    setGoogleLoading(true)
+
+    try {
+      let clientId = googleClientId
+      if (!clientId) {
+        const cfgRes = await fetch(`${API_ORIGIN}/api/auth/google-config`)
+        if (cfgRes.ok) {
+          const cfgData = await cfgRes.json()
+          clientId = (cfgData?.clientId || '').trim()
+          if (clientId) setGoogleClientId(clientId)
+        }
+      }
+
+      if (!clientId) {
+        throw new Error('Đăng nhập Google chưa được cấu hình (thiếu GOOGLE_CLIENT_ID trong file .env).')
+      }
+
+      const googleObj = await loadGoogleIdentityScript()
+
+      const tokenClient = googleObj.accounts.oauth2.initTokenClient({
+        client_id: clientId,
+        scope: 'openid email profile',
+        callback: async (tokenResponse) => {
+          if (tokenResponse?.error || !tokenResponse?.access_token) {
+            if (tokenResponse?.error !== 'access_denied') {
+              setError('Đăng nhập Google không thành công. Vui lòng thử lại!')
+            }
+            setGoogleLoading(false)
+            return
+          }
+
+          try {
+            const response = await fetch(`${API_ORIGIN}/api/auth/google`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ accessToken: tokenResponse.access_token }),
+            })
+
+            const data = await response.json()
+            if (!response.ok) {
+              throw new Error(data.message || data.error || 'Đăng nhập Google thất bại')
+            }
+
+            if (data.requires2FA) {
+              setTwoFactorStep(true)
+              setTwoFactorMethod(data.twoFactorMethod || 'totp')
+              setTempToken(data.tempToken)
+              return
+            }
+
+            completeLogin(data)
+          } catch (err) {
+            setError(err.message)
+          } finally {
+            setGoogleLoading(false)
+          }
+        },
+        error_callback: (err) => {
+          if (err?.type !== 'popup_closed') {
+            setError('Không thể mở cửa sổ đăng nhập Google. Vui lòng cho phép popup và thử lại!')
+          }
+          setGoogleLoading(false)
+        },
+      })
+
+      tokenClient.requestAccessToken({ prompt: 'select_account' })
+    } catch (err) {
+      setError(err.message)
+      setGoogleLoading(false)
     }
   }
 
@@ -217,8 +350,30 @@ function Login() {
               </div>
 
               {/* Submit */}
-              <button type="submit" className="auth-form__submit" id="login-submit-btn" disabled={loading}>
+              <button type="submit" className="auth-form__submit" id="login-submit-btn" disabled={loading || googleLoading}>
                 {loading ? 'Đang đăng nhập...' : 'Đăng nhập'}
+              </button>
+
+              {/* Divider */}
+              <div className="auth-divider" aria-hidden="true">
+                <span>Hoặc</span>
+              </div>
+
+              {/* Google Login */}
+              <button
+                type="button"
+                className="auth-form__google-btn"
+                id="google-login-btn"
+                onClick={handleGoogleLogin}
+                disabled={loading || googleLoading}
+              >
+                <svg className="auth-form__google-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+                  <path fill="#4285F4" d="M23.745 12.27c0-.79-.07-1.54-.19-2.27h-11.3v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z" />
+                  <path fill="#34A853" d="M12.255 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96h-3.98v3.09C3.515 21.3 7.565 24 12.255 24z" />
+                  <path fill="#FBBC05" d="M5.525 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62h-3.98a11.86 11.86 0 000 10.76l3.98-3.09z" />
+                  <path fill="#EA4335" d="M12.255 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C18.205 1.19 15.495 0 12.255 0c-4.69 0-8.74 2.7-10.71 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z" />
+                </svg>
+                <span>{googleLoading ? 'Đang kết nối Google...' : 'Đăng nhập với Google'}</span>
               </button>
             </form>
           )}

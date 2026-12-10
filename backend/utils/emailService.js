@@ -183,6 +183,29 @@ async function sendOrderConfirmationEmail({
     estimatedDeliveryDate: delivery.formatted,
   });
 
+  const webhookUrl = (process.env.EMAIL_WEBHOOK_URL || '').trim();
+  if (webhookUrl) {
+    try {
+      const hookRes = await fetch(webhookUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ to: toEmail, subject, html }),
+      });
+      const hookData = await hookRes.json().catch(() => ({}));
+      if (!hookRes.ok || hookData.ok === false) {
+        throw new Error(hookData.error || `Webhook HTTP ${hookRes.status}`);
+      }
+      const res = { sent: true, simulated: false, via: 'webhook', email: toEmail, estimatedDeliveryDate: delivery.formatted };
+      writeEmailLog(res);
+      return res;
+    } catch (err) {
+      console.error('❌ [Order Email Webhook Error]:', err.message);
+      const res = { sent: false, via: 'webhook', email: toEmail, estimatedDeliveryDate: delivery.formatted, error: err.message };
+      writeEmailLog(res);
+      return res;
+    }
+  }
+
   if (!gmailUser || !gmailPass) {
     console.log(`\n📧 [EMAIL MOCK -> ${toEmail}] ${subject}\n   (Điền GMAIL_USER & GMAIL_APP_PASSWORD trong backend/.env để gửi Gmail thật)\n`);
     const res = {
@@ -203,6 +226,9 @@ async function sendOrderConfirmationEmail({
         user: gmailUser,
         pass: gmailPass,
       },
+      connectionTimeout: 8000,
+      greetingTimeout: 8000,
+      socketTimeout: 10000,
     });
 
     const info = await transporter.sendMail({
@@ -273,17 +299,45 @@ async function sendSecurityOtpEmail(toEmail, otp, userName = 'bạn', purpose = 
     </div>
   `;
 
+  const webhookUrl = (process.env.EMAIL_WEBHOOK_URL || '').trim();
   if (!gmailUser || !gmailPass) {
-    console.log(`\n🔐 [EMAIL OTP MOCK (${purpose}) -> ${toEmail}] Mã OTP của bạn là: ${otp} (hết hạn sau 5 phút)\n`);
-    const res = { sent: true, simulated: true, purpose, email: toEmail, subject, otp };
-    writeEmailLog(res);
-    return res;
+    if (!webhookUrl) {
+      console.log(`\n🔐 [EMAIL OTP MOCK (${purpose}) -> ${toEmail}] Mã OTP của bạn là: ${otp} (hết hạn sau 5 phút)\n`);
+      const res = { sent: true, simulated: true, purpose, email: toEmail, subject, otp };
+      writeEmailLog(res);
+      return res;
+    }
+  }
+
+  if (webhookUrl) {
+    try {
+      const hookRes = await fetch(webhookUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ to: toEmail, subject, html }),
+      });
+      const hookData = await hookRes.json().catch(() => ({}));
+      if (!hookRes.ok || hookData.ok === false) {
+        throw new Error(hookData.error || `Webhook HTTP ${hookRes.status}`);
+      }
+      const res = { sent: true, simulated: false, via: 'webhook', purpose, email: toEmail };
+      writeEmailLog(res);
+      return res;
+    } catch (err) {
+      console.error('❌ [OTP Webhook Error]:', err.message);
+      const res = { sent: false, via: 'webhook', purpose, email: toEmail, error: err.message };
+      writeEmailLog(res);
+      return res;
+    }
   }
 
   try {
     const transporter = nodemailer.createTransport({
       service: 'gmail',
       auth: { user: gmailUser, pass: gmailPass },
+      connectionTimeout: 8000,
+      greetingTimeout: 8000,
+      socketTimeout: 10000,
     });
     const info = await transporter.sendMail({
       from: `"Aether Plant Shop" <${gmailUser}>`,

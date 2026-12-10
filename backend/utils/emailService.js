@@ -236,27 +236,46 @@ async function sendOrderConfirmationEmail({
 }
 
 /**
- * Gửi mã OTP xác thực 2FA qua Email
+ * Gửi mã OTP xác thực qua Email (2FA, Đăng ký tài khoản, Quên mật khẩu)
  */
-async function sendSecurityOtpEmail(toEmail, otp, userName = 'Quản trị viên') {
+async function sendSecurityOtpEmail(toEmail, otp, userName = 'bạn', purpose = '2fa') {
   const gmailUser = (process.env.GMAIL_USER || '').trim();
-  const gmailPass = (process.env.GMAIL_APP_PASSWORD || '').trim();
-  const subject = `[Aether Plant Shop] Mã xác thực 2FA: ${otp}`;
+  const gmailPass = (process.env.GMAIL_APP_PASSWORD || '').trim().replace(/\s+/g, '');
+
+  const purposeCopy = {
+    register: {
+      subject: `[Aether Plant Shop] Mã OTP xác thực đăng ký: ${otp}`,
+      heading: 'Xác thực email đăng ký tài khoản',
+      desc: 'Mã xác thực (OTP) để hoàn tất đăng ký tài khoản Aether Plant Shop của bạn là:',
+    },
+    forgot_password: {
+      subject: `[Aether Plant Shop] Mã OTP đặt lại mật khẩu: ${otp}`,
+      heading: 'Đặt lại mật khẩu tài khoản',
+      desc: 'Bạn vừa yêu cầu đặt lại mật khẩu tại Aether Plant Shop. Mã OTP xác nhận của bạn là:',
+    },
+    '2fa': {
+      subject: `[Aether Plant Shop] Mã xác thực 2FA: ${otp}`,
+      heading: 'Xác thực đăng nhập 2FA',
+      desc: 'Mã xác thực (OTP) của bạn để đăng nhập hệ thống quản trị Aether Plant Shop là:',
+    },
+  };
+  const meta = purposeCopy[purpose] || purposeCopy['2fa'];
+  const subject = meta.subject;
   const html = `
     <div style="font-family: Arial, sans-serif; max-width: 520px; margin: 0 auto; padding: 24px; border: 1px solid #e5e7eb; border-radius: 12px;">
-      <h2 style="color: #1b4332; margin-top: 0;">Xác thực đăng nhập 2FA</h2>
+      <h2 style="color: #1b4332; margin-top: 0;">${meta.heading}</h2>
       <p>Xin chào <strong>${escapeHtml(userName)}</strong>,</p>
-      <p>Mã xác thực (OTP) của bạn để đăng nhập hệ thống quản trị Aether Plant Shop là:</p>
+      <p>${meta.desc}</p>
       <div style="font-size: 28px; font-weight: bold; letter-spacing: 6px; color: #1b4332; background: #f0fdf4; padding: 14px 20px; text-align: center; border-radius: 8px; margin: 16px 0;">
         ${escapeHtml(otp)}
       </div>
-      <p style="color: #6b7280; font-size: 13px;">Mã có hiệu lực trong 5 phút. Không chia sẻ mã này cho bất kỳ ai.</p>
+      <p style="color: #6b7280; font-size: 13px;">Mã có hiệu lực trong 5 phút. Tuyệt đối không chia sẻ mã này cho bất kỳ ai.</p>
     </div>
   `;
 
   if (!gmailUser || !gmailPass) {
-    console.log(`\n🔐 [2FA OTP MOCK -> ${toEmail}] Mã OTP của bạn là: ${otp} (hết hạn sau 5 phút)\n`);
-    const res = { sent: true, simulated: true, email: toEmail, subject, otp };
+    console.log(`\n🔐 [EMAIL OTP MOCK (${purpose}) -> ${toEmail}] Mã OTP của bạn là: ${otp} (hết hạn sau 5 phút)\n`);
+    const res = { sent: true, simulated: true, purpose, email: toEmail, subject, otp };
     writeEmailLog(res);
     return res;
   }
@@ -267,17 +286,17 @@ async function sendSecurityOtpEmail(toEmail, otp, userName = 'Quản trị viên
       auth: { user: gmailUser, pass: gmailPass },
     });
     const info = await transporter.sendMail({
-      from: `"Aether Plant Shop Security" <${gmailUser}>`,
+      from: `"Aether Plant Shop" <${gmailUser}>`,
       to: toEmail,
       subject,
       html,
     });
-    const res = { sent: true, simulated: false, email: toEmail, messageId: info.messageId };
+    const res = { sent: true, simulated: false, purpose, email: toEmail, messageId: info.messageId };
     writeEmailLog(res);
     return res;
   } catch (err) {
-    console.error('❌ [2FA Gmail Error]:', err.message);
-    const res = { sent: false, email: toEmail, error: err.message };
+    console.error('❌ [OTP Gmail Error]:', err.message);
+    const res = { sent: false, purpose, email: toEmail, error: err.message };
     writeEmailLog(res);
     return res;
   }

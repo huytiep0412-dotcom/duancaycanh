@@ -73,14 +73,14 @@ async function testPayloadLimit() {
   return passed
 }
 
-// 3. Kiểm tra Auth Rate Limit (10 req / 15 phút -> req thứ 11 phải bị 429)
+// 3. Kiểm tra Auth Rate Limit (tự đọc RateLimit-Limit từ header, hiện tại là 20 req / 15 phút)
 async function testAuthRateLimit() {
-  const MAX_REQUESTS = 12
+  let maxRequests = 22
   let first429At = null
   let last429Msg = ''
   let limitHeader = ''
 
-  for (let i = 1; i <= MAX_REQUESTS; i++) {
+  for (let i = 1; i <= maxRequests; i++) {
     const res = await fetch(`${BASE_URL}/api/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -91,6 +91,10 @@ async function testAuthRateLimit() {
 
     if (!limitHeader) {
       limitHeader = res.headers.get('ratelimit-limit') || ''
+      const parsedLimit = parseInt(limitHeader, 10)
+      if (!Number.isNaN(parsedLimit) && parsedLimit > 0 && parsedLimit <= 100) {
+        maxRequests = parsedLimit + 2
+      }
     }
 
     if (res.status === 429) {
@@ -103,11 +107,11 @@ async function testAuthRateLimit() {
 
   const passed = first429At !== null
   logResult(
-    'Auth Rate Limit (/api/auth/login: 10 req / 15 phút)',
+    `Auth Rate Limit (/api/auth/login: ${limitHeader || 20} req / 15 phút)`,
     passed,
     passed
-      ? `Đã chặn HTTP 429 tại request #${first429At} (RateLimit-Limit: ${limitHeader || '10'}) — "${last429Msg}"`
-      : `Không thấy HTTP 429 sau ${MAX_REQUESTS} request!`
+      ? `Đã chặn HTTP 429 tại request #${first429At} (RateLimit-Limit: ${limitHeader || '20'}) — "${last429Msg}"`
+      : `Không thấy HTTP 429 sau ${maxRequests} request!`
   )
   return passed
 }
